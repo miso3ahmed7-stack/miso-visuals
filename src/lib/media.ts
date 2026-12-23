@@ -1,0 +1,45 @@
+/** Instagram URLs are pages, never video files: they are only ever embedded or linked. */
+export function parseInstagram(input: string) {
+  try {
+    const u = new URL(input);
+    if (!/^(www\.|m\.)?instagram\.com$/.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]{5,40})\/?/);
+    if (!m) return null;
+    const kind = m[1] === "reels" ? "reel" : m[1];
+    const permalink = `https://www.instagram.com/${kind}/${m[2]}/`;
+    return { code: m[2], permalink, embedUrl: `${permalink}embed/` };
+  } catch {
+    return null;
+  }
+}
+
+export type VideoSource = { kind: "file"; src: string } | { kind: "iframe"; src: string } | null;
+
+export function parseVideo(input: string): VideoSource {
+  if (!input || parseInstagram(input)) return null;
+  if (input.startsWith("/")) return { kind: "file", src: input };
+  try {
+    const u = new URL(input);
+    const host = u.hostname.replace(/^(www|m)\./, "");
+    let id: string | null = null;
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host === "youtube.com") id = u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)?.[1] ?? null;
+    if (id && /^[\w-]{6,20}$/.test(id)) return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1` };
+    const v = host.endsWith("vimeo.com") && u.pathname.match(/(\d{6,})/);
+    if (v) return { kind: "iframe", src: `https://player.vimeo.com/video/${v[1]}?autoplay=1` };
+    if (u.protocol === "https:" || u.protocol === "http:") return { kind: "file", src: u.toString() };
+  } catch {}
+  return null;
+}
+
+export const ALLOWED_UPLOAD_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif", "image/gif": "gif",
+  "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+};
+export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+
+/** The extension always comes from the declared (allow-listed) type, never from the client's file name. */
+export function safeFileName(name: string, type: string) {
+  const base = name.replace(/\.[^.]*$/, "").normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 60);
+  return `${base || "file"}.${ALLOWED_UPLOAD_TYPES[type]}`;
+}
