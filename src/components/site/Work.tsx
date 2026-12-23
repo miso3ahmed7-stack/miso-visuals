@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
 import type { Project } from "@/lib/types";
-import { clamp, gsap, MOTION_OK, scrollTo, ScrollTrigger, useGSAP } from "./motion";
+import { clamp, gsap, MOTION_OK, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
 const LEAD = 0.9;
@@ -67,6 +67,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
   const show = (p: Project) => {
     setOpen(p);
     dialog.current?.showModal();
+    scroller.lenis?.stop();
   };
   return (
     <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + LEAD } as CSSProperties} aria-labelledby="work-title">
@@ -96,7 +97,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         </div>
       </div>
       <p className="work-more"><a className="btn" href={instagramUrl} target="_blank" rel="noopener noreferrer">More on Instagram</a></p>
-      <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => setOpen(null)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} data-lenis-prevent>
+      <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => { setOpen(null); scroller.lenis?.start(); }} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} data-lenis-prevent>
         {open && (
           <div className="screening-in">
             <div className="screening-bar">

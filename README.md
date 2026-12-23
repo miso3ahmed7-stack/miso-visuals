@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MISO_VISUALS
 
-## Getting Started
-
-First, run the development server:
+Portfolio for Ahmed Khamis: Next.js 15, GSAP ScrollTrigger, Lenis and one WebGL light.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The site works with no configuration, using the content in `src/lib/defaults.ts`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Admin (`/admin`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Copy `.env.example` to `.env.local` and fill in **one** backend:
 
-## Learn More
+- **Supabase** (needed on Vercel or Netlify): run `supabase/schema.sql`, create a user in Supabase Auth, put that email in `ADMIN_EMAILS`.
+- **Your own server**: set `ADMIN_PASSWORD` (10+ characters). Content and uploads live in `CONTENT_DIR`; back it up. Behind a proxy, use HTTPS, and make sure it sets `X-Forwarded-For` itself, since login limits count by that address.
 
-To learn more about Next.js, take a look at the following resources:
+Both need `ADMIN_SESSION_SECRET` (32+ characters). With neither, the dashboard is off and says so.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things are
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `src/components/site/Atmosphere.tsx`: the light. `SCENES` sets its position per section.
+- `src/components/site/Hero.tsx`, `Work.tsx`, `Compare.tsx`, `Process.tsx`: the scroll scenes.
+- `src/app/(site)/site.css`: colours, glow and layout.
+- `src/lib/store/`: the content backends.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Instagram reels only play through Instagram's own embed; upload a video in the dashboard to play it directly.

@@ -31,6 +31,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
           stage.line = box.line;
           stage.gap = Math.max(0, 0.5 - (box.t + box.b) / 200);
         };
+        gsap.set(".aperture [data-w]", { opacity: 0.16 });
         const tl = gsap.timeline({
           defaults: { ease: "none" },
           onUpdate: paint,
@@ -46,7 +47,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
           .to(box, { t: 0, b: 0, duration: 0.15, ease: "power3.inOut" }, 0.18)
           .fromTo(".aperture-in", { opacity: 0 }, { opacity: 1, duration: 0.03 }, 0.19)
           .fromTo(".aperture-in", { scale: 1.35 }, { scale: 1, duration: 0.22, ease: "power2.out" }, 0.18)
-          .fromTo(".aperture [data-w]", { opacity: 0.16 }, { opacity: 1, stagger: 0.012, duration: 0.03 }, 0.32)
+          .to(".aperture [data-w]", { opacity: 1, stagger: 0.012, duration: 0.03 }, 0.32)
           .to(".aperture-in", { scale: 0.82, duration: 0.14, ease: "power2.in" }, 0.8)
           .to(box, { t: 49.8, b: 49.8, duration: 0.13, ease: "power3.inOut" }, 0.8)
           .to(box, { l: 50, r: 50, line: 0, duration: 0.07, ease: "power2.in" }, 0.93);

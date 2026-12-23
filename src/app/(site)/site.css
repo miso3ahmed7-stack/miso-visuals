@@ -42,7 +42,8 @@
 .nav nav a { padding: 10px 0; transition: color 0.3s, text-shadow 0.3s; }
 .nav a:hover { color: var(--neon); text-shadow: 0 0 18px rgb(31 255 122 / 0.8); }
 .nav-menu { display: none; }
-.hud { position: fixed; right: var(--gut); bottom: 22px; z-index: 40; display: flex; align-items: flex-end; gap: 12px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--mint); mix-blend-mode: difference; }
+.hud { position: fixed; right: calc(var(--gut) / 2 - 10px); bottom: 22px; z-index: 40; display: grid; justify-items: center; writing-mode: horizontal-tb; gap: 12px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--mint); mix-blend-mode: difference; }
+.hud span:first-child { writing-mode: vertical-rl; }
 .hud-bar { width: 2px; height: 90px; background: rgb(230 255 240 / 0.25); }
 .hud-bar i { display: block; height: 100%; background: var(--mint); transform: scaleY(0); transform-origin: top; }
 .menu { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; padding: 18px var(--gut); background: radial-gradient(120% 70% at 50% 110%, #0b8f45, #032313 45%, var(--black) 80%); color: var(--mint); }
@@ -60,7 +61,7 @@
 @keyframes rise { from { transform: translateY(38%) scaleY(0.4); opacity: 0; } }
 .wm-l, .wm-r { will-change: transform; }
 .wm-bar { display: inline-block; width: 0.62em; height: 0.12em; margin: 0 0.06em; background: var(--neon); box-shadow: var(--halo); }
-.hero-foot { position: absolute; inset: auto var(--gut) clamp(28px, 5vh, 56px); display: grid; grid-template-columns: 1.2fr 1fr 0.9fr; gap: 24px clamp(24px, 5vw, 96px); align-items: end; padding-right: 110px; animation: fade 1.2s 1.7s both; }
+.hero-foot { position: absolute; inset: auto var(--gut) clamp(28px, 5vh, 56px); display: grid; grid-template-columns: 1.2fr 1fr 0.9fr; gap: 24px clamp(24px, 5vw, 96px); align-items: end; animation: fade 1.2s 1.7s both; }
 @keyframes fade { from { opacity: 0; } }
 .statement { font-size: clamp(1.35rem, 2.1vw, 2.2rem); }
 .hero-sub { color: #cfeedb; max-width: 40ch; }
