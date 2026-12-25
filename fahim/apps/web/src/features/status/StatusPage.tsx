@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Button, cx } from '@fahim/ui';
 import { HealthResponse } from '@fahim/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { useTitle } from '../../app/useTitle.ts';
 
 type Check = { state: 'loading' } | { state: 'offline' } | { state: 'ready'; health: HealthResponse };
 
@@ -13,39 +15,36 @@ async function checkHealth(): Promise<Check> {
   }
 }
 
-/** Phase 1 only: shows that the three parts of the project can talk to each other. */
+/** Shows whether the parts of the project can talk to each other. */
 export function StatusPage() {
+  useTitle('حالة النظام');
   const [check, setCheck] = useState<Check>({ state: 'loading' });
-  const refresh = useCallback(async () => setCheck(await checkHealth()), []);
+  const refresh = useCallback(() => checkHealth().then(setCheck), []);
   useEffect(() => void refresh(), [refresh]);
 
   const api = check.state === 'loading' ? 'wait' : check.state === 'ready' ? 'ok' : 'bad';
   const database = check.state === 'ready' ? (check.health.database === 'up' ? 'ok' : 'bad') : api;
   const allGood = api === 'ok' && database === 'ok';
-  const title = api === 'wait' ? 'بنتأكد إن كل حاجة شغالة' : allGood ? 'كل حاجة شغالة' : 'فيه جزء مش شغال';
-
   return (
-    <main>
-      <h1>فاهم</h1>
-      <p role="status">{title}</p>
-      <ul>
+    <div className="mx-auto max-w-lg px-4 py-10">
+      <h1 role="status" className="text-3xl">{api === 'wait' ? 'بنفحص…' : allGood ? 'كل حاجة شغالة' : 'فيه جزء مش شغال'}</h1>
+      <ul className="my-6">
         <Row name="الواجهة" status="ok" />
-        <Row name="السيرفر" status={api} help="ارجع للـTerminal وشوف آخر رسالة حمرا." />
+        <Row name="السيرفر" status={api} help="ارجع للـTerminal وشوف آخر رسالة." />
         <Row name="الداتابيز" status={database} help="اتأكد إن Docker Desktop مفتوح." />
       </ul>
-      {!allGood && api !== 'wait' && <button onClick={() => void refresh()}>افحص تاني</button>}
-    </main>
+      {!allGood && api !== 'wait' && <Button onClick={() => void refresh()}>افحص تاني</Button>}
+    </div>
   );
 }
 
 const LABEL = { ok: 'شغال', bad: 'مش شغال', wait: 'بنفحص…' };
-
 function Row({ name, status, help }: { name: string; status: keyof typeof LABEL; help?: string }) {
   return (
-    <li className={status}>
+    <li className="grid grid-cols-[1fr_auto] border-t border-line py-4">
       <strong>{name}</strong>
-      <span>{LABEL[status]}</span>
-      {status === 'bad' && help && <small>{help}</small>}
+      <span className={cx(status === 'ok' && 'text-good', status === 'bad' && 'text-bad')}>{LABEL[status]}</span>
+      {status === 'bad' && help && <small className="col-span-2 text-muted">{help}</small>}
     </li>
   );
 }

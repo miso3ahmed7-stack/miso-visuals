@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nodeIsNew } from '../lib/project.mjs';
+import { homeAddresses, nodeIsNew } from '../lib/project.mjs';
 import { problems } from '../lib/secrets.mjs';
 
 // Built from pieces so this file does not trip the check itself.
@@ -19,4 +19,8 @@ test('ordinary files pass', () => {
 });
 test('Node versions are compared as numbers', () => {
   expect(['22.17.9', '20.99.0', '22.18.0', '24.0.0', '26.1.0'].map(nodeIsNew)).toEqual([false, false, true, true, true]);
+});
+test('the phone link uses the Wi-Fi address, not a virtual one', () => {
+  const v4 = (address, internal = false) => [{ family: 'IPv4', address, internal }];
+  expect(homeAddresses({ 'Wi-Fi': v4('192.168.1.7'), 'vEthernet (WSL)': v4('172.20.0.1'), lo: v4('127.0.0.1', true), Hotspot: v4('8.8.8.8') })).toEqual(['192.168.1.7']);
 });
