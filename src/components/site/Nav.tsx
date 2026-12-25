@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { scroller } from "./motion";
+import WhatsAppIcon from "./WhatsApp";
 
 const LINKS = [["#work", "Work"], ["#before-after", "Before & After"], ["#process", "Process"], ["#services", "Services"], ["#about", "About"], ["#contact", "Contact"]];
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export default function Nav({ brand, links }: { brand: string; links: string[] }) {
+export default function Nav({ brand, links, whatsapp }: { brand: string; links: string[]; whatsapp: string }) {
   const code = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
@@ -36,6 +37,7 @@ export default function Nav({ brand, links }: { brand: string; links: string[] }
       <header className="nav">
         <a href="#top" className="nav-brand">{brand}</a>
         <nav aria-label="Main">{shown.map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav>
+        <a className="btn btn-lit nav-wa" href={whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon /><span>WhatsApp</span></a>
         <button type="button" className="btn nav-menu" onClick={() => toggle(true)} aria-haspopup="dialog">Menu</button>
       </header>
       <div className="hud" aria-hidden="true"><span ref={code}>00:00:00</span><span className="hud-bar"><i ref={bar} /></span></div>

@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Atmosphere from "@/components/site/Atmosphere";
 import { TheCut, Viewer } from "@/components/site/Compare";
-import { hasSplit } from "@/lib/media";
+import { FRAMES } from "@/lib/defaults";
+import { hasSplit, whatsappUrl } from "@/lib/media";
+import CutTo from "@/components/site/CutTo";
 import EditMark from "@/components/site/EditMark";
 import Hero from "@/components/site/Hero";
 import MotionToggle from "@/components/site/MotionToggle";
 import Nav from "@/components/site/Nav";
 import Process from "@/components/site/Process";
+import Ribbons from "@/components/site/Ribbons";
 import { About, Contact, Services } from "@/components/site/Sections";
 import SmoothScroll from "@/components/site/SmoothScroll";
 import Work from "@/components/site/Work";
@@ -38,15 +42,22 @@ export default async function Page() {
   };
   return (
     <div className="site">
-      <script dangerouslySetInnerHTML={{ __html: `try{var m=localStorage.getItem("mv:motion");if(m)document.documentElement.dataset.motion=m}catch(e){}` }} />
+      <script dangerouslySetInnerHTML={{ __html: `try{var m=localStorage.getItem("mv:motion");if(m)document.documentElement.dataset.motion=m;if(sessionStorage.getItem("mv:seen"))document.documentElement.dataset.seen="1";sessionStorage.setItem("mv:seen","1")}catch(e){}` }} />
       <a className="skip" href="#work">Skip to work</a>
       <Atmosphere />
-      <div className="opening" aria-hidden="true"><i /></div>
-      <Nav brand={s.brand} links={links} />
+      <div className="opening" aria-hidden="true">
+        <div className="op-win">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {FRAMES.slice(0, 8).map((f, i) => <img key={f} src={f} alt="" style={{ "--i": i } as CSSProperties} />)}
+        </div>
+        <i />
+      </div>
+      <Nav brand={s.brand} links={links} whatsapp={whatsappUrl(s.contact)} />
       <div className="motion-hint"><MotionToggle /></div>
       <main>
         <Hero s={s} />
         <Work projects={ordered} instagramUrl={s.contact.instagramUrl} />
+        <Ribbons />
         {comparisons.length > 0 && <><TheCut item={comparisons.find(hasSplit)} /><Viewer items={comparisons} /></>}
         <Process steps={s.process} />
         <Services s={s} />
@@ -55,6 +66,7 @@ export default async function Page() {
       </main>
       <SmoothScroll />
       <EditMark />
+      <CutTo />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     </div>
   );

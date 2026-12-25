@@ -60,7 +60,6 @@ export default function EditMark() {
     };
     const leave = (e: MouseEvent) => { if (!e.relatedTarget) show(false); };
 
-    const tilts = [...document.querySelectorAll<HTMLElement>("[data-tilt]")];
     const lean = { x: 0, y: 0 };
     const tick = () => {
       const px = at.x;
@@ -74,7 +73,7 @@ export default function EditMark() {
         const f = Math.max(0, Math.round((at.x / innerWidth) * 60 * 24));
         if (code.current) code.current.textContent = `00:${pad(Math.floor(f / 24))}:${pad(f % 24)}`;
       }
-      for (const t of tilts) {
+      for (const t of document.querySelectorAll<HTMLElement>("[data-tilt]")) {
         t.style.setProperty("--ry", `${(lean.x * 9).toFixed(2)}deg`);
         t.style.setProperty("--rx", `${(lean.y * -6).toFixed(2)}deg`);
       }

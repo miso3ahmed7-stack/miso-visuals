@@ -5,7 +5,7 @@ import {
 import font from "./glyphs.json";
 
 const GLYPHS = font.glyphs as Record<string, string>;
-type Letter = { mesh: Mesh; x: number; y: number; dir: number; r: number; i: number };
+type Letter = { mesh: Mesh; x: number; y: number; dir: number; r: number; i: number; pop: number; spin: number };
 
 function shapes(d: string) {
   const p = new ShapePath();
@@ -115,7 +115,7 @@ export function mountWordmark(canvas: HTMLCanvasElement, hero: HTMLElement, scro
         const x = r.left - o.left - w / 2 + g.userData.cx * k;
         const y = h / 2 - (r.top - o.top + font.ascent * k) + g.userData.cy * k;
         world.add(mesh);
-        letters.push({ mesh, x, y, dir: el.classList.contains("wm-l") ? -1 : 1, r: ((letters.length * 7919) % 100) / 100, i: letters.length });
+        letters.push({ mesh, x, y, dir: el.classList.contains("wm-l") ? -1 : 1, r: ((letters.length * 7919) % 100) / 100, i: letters.length, pop: 0, spin: 0 });
       }
       el.style.transform = saved;
     }
@@ -129,14 +129,18 @@ export function mountWordmark(canvas: HTMLCanvasElement, hero: HTMLElement, scro
   hero.classList.add("is-3d");
   layout();
 
-  const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0, live: false };
   const move = (e: PointerEvent | TouchEvent) => {
     const p = "touches" in e ? e.touches[0] : e;
+    ptr.live = true;
     ptr.tx = (p.clientX / innerWidth) * 2 - 1;
     ptr.ty = (p.clientY / innerHeight) * 2 - 1;
   };
+  // A press sends a shockwave through the word.
+  let hit = { x: 0, y: 0, t: -1e9 };
+  const press = (e: PointerEvent) => { hit = { x: e.clientX - w / 2, y: h / 2 - e.clientY, t: performance.now() }; };
   const born = performance.now();
-  const wait = Math.max(0, 1050 - born); // land as the opening shutters part
+  const wait = Math.max(0, (document.documentElement.dataset.seen ? 450 : 1500) - born); // land as the opening shutters part
   const ease = (t: number) => 1 - Math.pow(1 - t, 4);
   let raf = 0, last = born, slow = 0, seen = true;
 
@@ -154,15 +158,22 @@ export function mountWordmark(canvas: HTMLCanvasElement, hero: HTMLElement, scro
     ptr.x += (ptr.tx - ptr.x) * 0.07;
     ptr.y += (ptr.ty - ptr.y) * 0.07;
     const t = (now - born) / 1000;
-    world.rotation.y = ptr.x * 0.34 + Math.sin(t * 0.55) * 0.1;
+    world.rotation.y = ptr.x * 0.27 + Math.sin(t * 0.55) * 0.1;
     world.rotation.x = 0.2 + ptr.y * 0.2 + Math.sin(t * 0.42) * 0.04;
     lamp.position.set((ptr.x * w) / 2, (-ptr.y * h) / 2, size * 1.5);
     lamp.intensity = size * size * 3;
     for (const l of letters) {
       const a = ease(Math.min(1, Math.max(0, (now - born - wait - l.i * 55) / 1500)));
       const q = k * k;
-      l.mesh.position.set(l.x + l.dir * q * w * (0.25 + l.r * 0.5), l.y + (l.r - 0.5) * q * h * 0.9 + (1 - a) * -size * 0.6, size * 0.1 + (1 - a) * -h * 1.6 + q * h * (0.7 + l.r * 0.7));
-      l.mesh.rotation.set((l.r - 0.5) * q * 3 + (1 - a) * 1.1, (1 - a) * -3.6 + l.dir * q * -1.6 + Math.sin(t * 0.8 + l.i * 0.5) * 0.035, (l.r - 0.5) * q * 1.4);
+      // Letters near the hand leap out and twist; the wave from a press reaches them by distance.
+      const dx = l.x - (ptr.x * w) / 2, dy = l.y + (ptr.y * h) / 2;
+      const near = Math.exp(-(dx * dx + dy * dy) / (size * size * 0.55)) * (ptr.live ? 1 : 0);
+      l.pop += (near - l.pop) * 0.12;
+      l.spin += ((ptr.tx - ptr.x) * near * 5 - l.spin) * 0.08;
+      const age = (now - hit.t) / 1000 - Math.hypot(l.x - hit.x, l.y - hit.y) / (w * 1.1);
+      const wave = age > 0 && age < 1.4 ? Math.sin(age * 9) * Math.exp(-age * 3.2) : 0;
+      l.mesh.position.set(l.x + l.dir * q * w * (0.25 + l.r * 0.5), l.y + (l.r - 0.5) * q * h * 0.9 + (1 - a) * -size * 0.6, size * 0.1 + (1 - a) * -h * 1.6 + q * h * (0.7 + l.r * 0.7) + l.pop * size * 0.85 + wave * size * 1.5);
+      l.mesh.rotation.set((l.r - 0.5) * q * 3 + (1 - a) * 1.1 + wave * 0.9, (1 - a) * -3.6 + l.dir * q * -1.6 + Math.sin(t * 0.8 + l.i * 0.5) * 0.05 + l.spin, (l.r - 0.5) * q * 1.4);
     }
     gl.render(scene, cam);
   };
@@ -178,6 +189,7 @@ export function mountWordmark(canvas: HTMLCanvasElement, hero: HTMLElement, scro
   ro.observe(pin);
   addEventListener("pointermove", move, { passive: true });
   addEventListener("touchmove", move, { passive: true });
+  addEventListener("pointerdown", press, { passive: true });
   document.addEventListener("visibilitychange", wake);
   wake();
   return () => {
@@ -187,6 +199,7 @@ export function mountWordmark(canvas: HTMLCanvasElement, hero: HTMLElement, scro
     ro.disconnect();
     removeEventListener("pointermove", move);
     removeEventListener("touchmove", move);
+    removeEventListener("pointerdown", press);
     document.removeEventListener("visibilitychange", wake);
     hero.classList.remove("is-3d");
     made.forEach((g) => g.dispose());

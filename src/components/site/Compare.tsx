@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { hasSplit, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
+import Flip from "./Flip";
 import { gsap, MOTION_OK, reducedMotion, ScrollTrigger, stage, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
@@ -107,7 +108,7 @@ export function Viewer({ items }: { items: Comparison[] }) {
   return (
     <section data-scene="viewer" className="viewer" aria-label="Before and after reels">
       <div className="viewer-info">
-        <h3 aria-live="polite">{item.title}</h3>
+        <h3 aria-live="polite"><Flip text={item.title} /></h3>
         <p>{item.description}</p>
         {items.length > 1 && (
           <ul className="picker">

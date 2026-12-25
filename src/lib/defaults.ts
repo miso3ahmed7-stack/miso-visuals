@@ -46,7 +46,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     instagramUrl: "https://www.instagram.com/miso_visuals/",
     phone: "01286669302",
     phoneIntl: "+201286669302",
-    note: "Send a message on Instagram or call directly to talk about your next project.",
+    whatsappText: "Hi Ahmed, I saw your website and I'd like to talk about a project.",
+    note: "Message me on WhatsApp or Instagram to talk about your next project.",
   },
   footer: { tagline: "BEYOND THE FRAME. BEYOND THE ORDINARY.", note: "Video editing & motion design." },
   seo: {

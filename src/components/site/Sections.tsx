@@ -1,10 +1,12 @@
 "use client";
-import { useRef } from "react";
-import { isCutout } from "@/lib/media";
+import { useRef, type CSSProperties } from "react";
+import { isCutout, whatsappUrl } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
+import Flip from "./Flip";
 import MotionToggle from "./MotionToggle";
 import Rich from "./Rich";
+import WhatsAppIcon from "./WhatsApp";
 
 /** Lights an element's words one by one as it crosses the screen. */
 function litWords(scope: HTMLElement) {
@@ -22,23 +24,26 @@ export function Services({ s }: { s: SiteSettings }) {
       mm.add(MOTION_OK, () => {
         const rows = [...root.current!.querySelectorAll<HTMLElement>(".svc")];
         const place = () => {
+          // The list turns like a drum: rows roll in from below, face you, and roll away.
           const mid = innerHeight * 0.52;
+          const top = rows[0].parentElement!.getBoundingClientRect().top;
           rows.forEach((r) => {
-            const b = r.getBoundingClientRect();
-            const k = clamp(1.15 - Math.abs(b.top + b.height / 2 - mid) / (b.height * 1.25));
-            r.style.setProperty("--k", k.toFixed(3));
+            const off = top + r.offsetTop + r.offsetHeight / 2 - mid;
+            r.style.setProperty("--k", clamp(1.15 - Math.abs(off) / (r.offsetHeight * 1.25)).toFixed(3));
+            const o = clamp(off / innerHeight, -0.8, 0.8);
+            r.style.transform = `perspective(1100px) translateZ(${-Math.abs(o) * 420}px) rotateX(${o * -78}deg)`;
           });
         };
         ScrollTrigger.create({ trigger: root.current, start: "top bottom", end: "bottom top", onUpdate: place, onRefresh: place });
         place();
-        return () => rows.forEach((r) => r.style.removeProperty("--k"));
+        return () => rows.forEach((r) => r.removeAttribute("style"));
       });
     },
     { scope: root },
   );
   return (
     <section ref={root} id="services" data-scene="services" className="services" aria-labelledby="services-title">
-      <h2 id="services-title">What I bring to the frame</h2>
+      <h2 id="services-title"><Flip text="What I bring to the frame" /></h2>
       <ul>
         {s.services.map((x) => (
           <li key={x.id} className="svc"><h3>{x.title}</h3><p>{x.description}</p></li>
@@ -129,12 +134,12 @@ export function Contact({ s }: { s: SiteSettings }) {
   return (
     <section ref={root} id="contact" data-scene="contact" className="contact" aria-labelledby="contact-title">
       <h2 id="contact-title" data-lit="">
-        <Rich text={c.headlineLine1} /> <Rich text={words.join(" ")} /> <span data-w="" className="w burn">{last}</span>
+        <Rich text={c.headlineLine1} /> <Rich text={words.join(" ")} /> <span data-w="" className="w burn"><span className="sr">{last}</span><span aria-hidden="true">{[...last].map((ch, i) => <i key={i} style={{ "--i": i } as CSSProperties}>{ch}</i>)}</span></span>
       </h2>
       <p className="contact-note">{c.note}</p>
       <div className="lines">
-        <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer"><span>Message on Instagram</span><b>{c.instagramHandle}</b></a>
-        <a href={`tel:${c.phoneIntl}`}><span>Call</span><b>{c.phone}</b></a>
+        <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer" data-tilt=""><span><WhatsAppIcon /> Message on WhatsApp</span><b>{c.phone}</b></a>
+        <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer" data-tilt=""><span>Message on Instagram</span><b>{c.instagramHandle}</b></a>
       </div>
       <footer>
         <p>{s.footer.tagline}</p>

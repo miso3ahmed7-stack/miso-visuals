@@ -1,6 +1,7 @@
 "use client";
 import { useRef, type CSSProperties } from "react";
 import type { Listed } from "@/lib/types";
+import Flip from "./Flip";
 import { clamp, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
 
 // Deterministic, so server and client render the same waveform.
@@ -39,7 +40,7 @@ export default function Process({ steps }: { steps: Listed[] }) {
   return (
     <section ref={root} id="process" data-scene="timeline" className="process" style={{ "--steps": steps.length } as CSSProperties} aria-labelledby="process-title">
       <div className="pin">
-        <h2 id="process-title">From idea to final cut</h2>
+        <h2 id="process-title"><Flip text="From idea to final cut" /></h2>
         <div className="reel" data-tilt="">
           <ol className="track">
             {steps.map((s, i) => (

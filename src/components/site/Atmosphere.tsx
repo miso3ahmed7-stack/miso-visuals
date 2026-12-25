@@ -13,6 +13,11 @@ float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v;}
+/* Sparks hanging in the smoke; scroll speed stretches them into streaks. */
+float dust(vec2 p,float z,float par){
+ vec2 g=(p-vec2(0.,s*3.*par))*z+vec2(t*.06,-t*.11);vec2 i=floor(g),f=fract(g)-.5;float a=h(i);
+ vec2 d=f-(vec2(h(i+3.1),h(i+7.7))-.5)*.55;float v=min(abs(vel),1.);d.y/=1.+v*9.;d.x*=1.+v*.8;
+ return smoothstep(.015+.05*a*a,0.,length(d))*step(.55,a)*(.45+.55*sin(t*(1.+a*3.)+a*40.));}
 void main(){
  vec2 p=(gl_FragCoord.xy-.5*r)/r.y;
  vec2 d=p-src;float L=length(d);
@@ -29,7 +34,8 @@ void main(){
  float e=max(abs(p.y)-gap,0.);
  float flare=line*(exp(-e*95.)*.95+exp(-e*16.)*.34)*exp(-abs(p.x)*(.55-.3*min(abs(vel),1.)));
  float ambient=.035*smoke;
- float l=beam*(1.+.5*min(abs(vel),1.))+lamp+hand+flare+ambient;
+ float specks=dust(p,9.,.35)+dust(p+9.3,15.,.6)*.8+dust(p+21.7,6.,1.1);
+ float l=beam*(1.+.5*min(abs(vel),1.))+lamp+hand+flare+ambient+specks*(.28+beam*2.6+hand*3.);
  vec3 deep=vec3(.0,.20,.085),neon=vec3(.07,1.,.42),hot=vec3(.86,1.,.93);
  vec3 c=mix(vec3(.004,.011,.007),deep,smoothstep(0.,.35,l));
  c=mix(c,neon,smoothstep(.22,1.05,l));c=mix(c,hot,smoothstep(.95,1.9,l));

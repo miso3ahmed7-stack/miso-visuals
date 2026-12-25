@@ -132,6 +132,7 @@ export function parseSettings(raw: unknown): SiteSettings {
       instagramUrl: url(contact.instagramUrl, "contact.instagramUrl", e),
       phone: str(contact.phone, 40),
       phoneIntl: str(contact.phoneIntl, 40).replace(/[\s\-().]/g, ""),
+      whatsappText: str(contact.whatsappText, 300),
       note: str(contact.note, 300),
     },
     footer: { tagline: str(footer.tagline, 120), note: str(footer.note, 300) },

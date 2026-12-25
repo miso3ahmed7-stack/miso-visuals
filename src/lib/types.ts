@@ -19,7 +19,7 @@ export type SiteSettings = {
   process: Listed[];
   contact: {
     headlineLine1: string; headlineLine2: string; instagramHandle: string; instagramUrl: string;
-    phone: string; phoneIntl: string; note: string;
+    phone: string; phoneIntl: string; whatsappText: string; note: string;
   };
   footer: { tagline: string; note: string };
   seo: { title: string; description: string; ogImageUrl: string };

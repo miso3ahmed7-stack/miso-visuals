@@ -123,10 +123,13 @@ export default function SettingsForm({ initial }: { initial: SiteSettings }) {
             <Field label="Phone (as displayed)" htmlFor="ph">
               <TextInput id="ph" value={s.contact.phone} onChange={(e) => setIn("contact", "phone", e.target.value)} />
             </Field>
-            <Field label="Phone (international, for tap-to-call)" htmlFor="phi" error={f["contact.phoneIntl"]} hint="e.g. +201286669302">
+            <Field label="WhatsApp number (international)" htmlFor="phi" error={f["contact.phoneIntl"]} hint="e.g. +201286669302">
               <TextInput id="phi" value={s.contact.phoneIntl} onChange={(e) => setIn("contact", "phoneIntl", e.target.value)} invalid={!!f["contact.phoneIntl"]} />
             </Field>
           </div>
+          <Field label="WhatsApp first message" htmlFor="wat" hint="Already typed when a visitor opens the chat. Leave empty for none.">
+            <TextArea id="wat" rows={2} value={s.contact.whatsappText} onChange={(e) => setIn("contact", "whatsappText", e.target.value)} />
+          </Field>
           <Field label="Supporting note" htmlFor="cnote">
             <TextArea id="cnote" rows={2} value={s.contact.note} onChange={(e) => setIn("contact", "note", e.target.value)} />
           </Field>

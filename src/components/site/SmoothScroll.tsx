@@ -7,7 +7,7 @@ export default function SmoothScroll() {
   useEffect(() => {
     document.fonts.ready.then(() => ScrollTrigger.refresh());
     if (reducedMotion()) return;
-    const lenis = new Lenis({ lerp: 0.085, respectReducedMotion: false, anchors: { duration: 1.6 } });
+    const lenis = new Lenis({ lerp: 0.085, respectReducedMotion: false });
     scroller.lenis = lenis;
     lenis.on("scroll", () => {
       stage.velocity = lenis.velocity;
