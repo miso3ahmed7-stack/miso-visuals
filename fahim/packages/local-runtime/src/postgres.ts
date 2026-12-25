@@ -78,10 +78,22 @@ async function create(initdb: string, folders: Folders, settings: Settings, log:
     // One built-in locale everywhere: Windows' own Arabic locale can stop initdb.
     const code = await run(initdb, ['-D', draft, '-U', USER, `--pwfile=${password}`, '-A', 'scram-sha-256', '-E', 'UTF8', '--locale=C', '--locale-provider=builtin', '--builtin-locale=C.UTF-8'], log);
     if (code !== 0) throw new Error(`The database could not be created. The reason is in ${log}`);
-    await rename(draft, folders.database);
+    await settle(() => rename(draft, folders.database));
   } finally {
     await rm(password, { force: true });
     await rm(draft, { recursive: true, force: true });
+  }
+}
+
+/** Antivirus programs on Windows can hold new files for a moment, so a refused rename is tried again for ten seconds. */
+async function settle(action: () => Promise<void>) {
+  for (let left = 20; ; left--) {
+    try {
+      return await action();
+    } catch (error) {
+      if (left === 0 || !['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
 }
 
