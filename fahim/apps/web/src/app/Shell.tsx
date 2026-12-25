@@ -30,7 +30,7 @@ export function Shell() {
         ))}
         <div className="mt-auto hidden flex-col gap-1 px-3 text-sm text-white/75 md:flex">
           <NavLink to="/design" className="py-1 hover:text-white">دليل التصميم</NavLink>
-          <NavLink to="/status" className="py-1 hover:text-white">حالة النظام</NavLink>
+          {import.meta.env.MODE !== 'preview' && <NavLink to="/status" className="py-1 hover:text-white">حالة النظام</NavLink>}
         </div>
       </nav>
       <div className="flex min-w-0 flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">

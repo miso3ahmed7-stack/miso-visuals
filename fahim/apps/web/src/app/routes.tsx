@@ -1,5 +1,5 @@
 import { Button, Notice } from '@fahim/ui';
-import { createBrowserRouter, Link } from 'react-router';
+import { createBrowserRouter, createMemoryRouter, Link } from 'react-router';
 import { DesignPage } from '../features/design/DesignPage.tsx';
 import { ExamPage } from '../features/exam/ExamPage.tsx';
 import { HomePage } from '../features/home/HomePage.tsx';
@@ -19,7 +19,10 @@ const Crashed = () => (
   </Notice>
 );
 
-export const router = createBrowserRouter([
+// The design preview (vite build --mode preview) runs inside another page, where the address bar is not ours.
+const createRouter = import.meta.env.MODE === 'preview' ? createMemoryRouter : createBrowserRouter;
+
+export const router = createRouter([
   {
     element: <Shell />,
     errorElement: <Crashed />,
