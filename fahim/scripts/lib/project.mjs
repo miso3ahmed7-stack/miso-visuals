@@ -1,6 +1,6 @@
 // Helpers shared by the project commands. Built-in Node modules only: setup runs before anything else is known to work.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
@@ -22,8 +22,17 @@ export const readEnv = () => (existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_F
 
 export const nodeIsNew = (version = process.versions.node) => {
   const [major, minor] = version.split('.').map(Number);
-  return major > 22 || (major === 22 && minor >= 18);
+  return major > 22 || (major === 22 && minor >= 22);
 };
+/** Packages the project asks for that are not installed, which happens after an update until npm install runs. */
+export function missingPackages(root = ROOT) {
+  const parents = ['apps', 'packages'].flatMap((dir) => readdirSync(path.join(root, dir)).map((name) => path.join(root, dir, name)));
+  const wanted = [root, ...parents].flatMap((dir) => {
+    const { dependencies, devDependencies } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    return Object.keys({ ...dependencies, ...devDependencies }).filter((name) => ![root, dir].some((d) => existsSync(path.join(d, 'node_modules', name))));
+  });
+  return [...new Set(wanted)];
+}
 export const portIsFree = (port) =>
   new Promise((resolve) => {
     const probe = net.createServer().once('error', () => resolve(false));

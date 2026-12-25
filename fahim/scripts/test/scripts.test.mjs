@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { homeAddresses, nodeIsNew } from '../lib/project.mjs';
+import { homeAddresses, missingPackages, nodeIsNew } from '../lib/project.mjs';
 import { problems } from '../lib/secrets.mjs';
 
 // Built from pieces so this file does not trip the check itself.
@@ -17,8 +17,11 @@ test('ordinary files pass', () => {
   expect(problems('fahim/.env.example', 'POSTGRES_PASSWORD=\nPOSTGRES_PORT=5433')).toEqual([]);
   expect(problems('fahim/apps/api/src/config.ts', 'POSTGRES_PASSWORD: z.string().min(16),')).toEqual([]);
 });
+test('every package the project asks for is installed', () => {
+  expect(missingPackages()).toEqual([]);
+});
 test('Node versions are compared as numbers', () => {
-  expect(['22.17.9', '20.99.0', '22.18.0', '24.0.0', '26.1.0'].map(nodeIsNew)).toEqual([false, false, true, true, true]);
+  expect(['22.21.9', '20.99.0', '22.22.0', '24.0.0', '26.1.0'].map(nodeIsNew)).toEqual([false, false, true, true, true]);
 });
 test('the phone link uses the Wi-Fi address, not a virtual one', () => {
   const v4 = (address, internal = false) => [{ family: 'IPv4', address, internal }];

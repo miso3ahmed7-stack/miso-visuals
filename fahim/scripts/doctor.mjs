@@ -1,11 +1,12 @@
 // npm run doctor: checks what the project needs and says how to fix what is missing.
-import { bad, nodeIsNew, ok, output, readEnv } from './lib/project.mjs';
+import { bad, missingPackages, nodeIsNew, ok, output, readEnv } from './lib/project.mjs';
 
 const checks = [
   ['Node.js ' + process.versions.node, nodeIsNew(), 'Install the LTS version from https://nodejs.org, then open a new terminal.'],
   ['Git', output('git', ['--version']) !== null, 'Install it from https://git-scm.com, then open a new terminal.'],
   ['Docker is installed', output('docker', ['--version']) !== null, 'Install Docker Desktop from https://www.docker.com/products/docker-desktop'],
   ['Docker is running', output('docker', ['info']) !== null, 'Open Docker Desktop and wait until it says it is running.'],
+  ['Project packages', missingPackages().length === 0, 'Run: npm install'],
   ['.env settings file', Boolean(readEnv()?.POSTGRES_PASSWORD), 'Run: npm run setup'],
 ];
 console.log('\nChecking this computer\n');
