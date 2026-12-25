@@ -68,25 +68,26 @@ export const emptyComparison = (): Comparison => ({
   beforeVideoUrl: "", afterVideoUrl: "", beforePosterUrl: "", afterPosterUrl: "", published: true, order: 0, createdAt: "", updatedAt: "",
 });
 
-const BICEPS = {
-  title: "Biceps workout",
-  description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.",
-  videoUrl: "/videos/biceps-after.mp4",
-};
+/** Finished edits with their raw cuts, served from public/videos/<slug>-{before,after}.{mp4,jpg}. */
+const EDITS = [
+  { slug: "full-body", title: "Full body workout", description: "Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps." },
+  { slug: "biceps", title: "Biceps workout", description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade." },
+].map(({ slug, ...e }) => ({ slug, text: e, before: `/videos/${slug}-before`, after: `/videos/${slug}-after` }));
 
-export const DEFAULT_PROJECTS: Project[] = [
-  { ...emptyProject(), ...BICEPS, id: "prj-biceps", category: "Fitness reel", posterUrl: "/videos/biceps-after.jpg", featured: true, createdAt: AT, updatedAt: AT },
-];
+export const DEFAULT_PROJECTS: Project[] = EDITS.map((e, i) => ({
+  ...emptyProject(), ...e.text, id: `prj-${e.slug}`, category: "Fitness reel", videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
+  featured: i === 0, order: i, createdAt: AT, updatedAt: AT,
+}));
 export const DEFAULT_COMPARISONS: Comparison[] = [
-  {
-    ...emptyComparison(), ...BICEPS, id: "cmp-biceps", posterUrl: "/videos/biceps-after.jpg", createdAt: AT, updatedAt: AT,
-    beforeVideoUrl: "/videos/biceps-before.mp4", afterVideoUrl: "/videos/biceps-after.mp4",
-    beforePosterUrl: "/videos/biceps-before.jpg", afterPosterUrl: "/videos/biceps-after.jpg",
-  },
+  ...EDITS.map((e, i) => ({
+    ...emptyComparison(), ...e.text, id: `cmp-${e.slug}`, videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
+    beforeVideoUrl: `${e.before}.mp4`, afterVideoUrl: `${e.after}.mp4`, beforePosterUrl: `${e.before}.jpg`, afterPosterUrl: `${e.after}.jpg`,
+    order: i, createdAt: AT, updatedAt: AT,
+  })),
   ...REELS.map((instagramUrl, i) => ({
     ...emptyComparison(), id: `cmp-seed-${i + 1}`, title: `Reel 0${i + 1}`,
     description: "Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.",
-    instagramUrl, order: i + 1, createdAt: AT, updatedAt: AT,
+    instagramUrl, order: EDITS.length + i, createdAt: AT, updatedAt: AT,
   })),
 ];
 

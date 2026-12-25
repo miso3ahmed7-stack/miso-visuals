@@ -20,12 +20,22 @@ values ('media', 'media', true, 209715200,
   array['image/jpeg','image/png','image/webp','image/avif','image/gif','video/mp4','video/webm','video/quicktime'])
 on conflict (id) do nothing;
 
--- Starter content: the biceps before/after, then the three Instagram reels.
-insert into projects (id, data, position) values ('prj-biceps', '{"title":"Biceps workout","description":"Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.","category":"Fitness reel","year":"","coverUrl":"","posterUrl":"/videos/biceps-after.jpg","instagramUrl":"","videoUrl":"/videos/biceps-after.mp4","featured":true}', 0) on conflict do nothing;
-insert into comparisons (id, data, position) values ('cmp-biceps', '{"title":"Biceps workout","description":"Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.","beforeLabel":"BEFORE","afterLabel":"AFTER","instagramUrl":"","videoUrl":"/videos/biceps-after.mp4","posterUrl":"/videos/biceps-after.jpg","beforeVideoUrl":"/videos/biceps-before.mp4","afterVideoUrl":"/videos/biceps-after.mp4","beforePosterUrl":"/videos/biceps-before.jpg","afterPosterUrl":"/videos/biceps-after.jpg"}', 0) on conflict do nothing;
+-- Starter content: the finished edits with their raw cuts, then the three Instagram reels.
+insert into projects (id, data, position)
+select 'prj-'||s, jsonb_build_object('title',t,'description',d,'category','Fitness reel','year','','coverUrl','','instagramUrl','',
+  'videoUrl','/videos/'||s||'-after.mp4','posterUrl','/videos/'||s||'-after.jpg','featured',n=0), n
+from (values (0,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
+  (1,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
+insert into comparisons (id, data, position)
+select 'cmp-'||s, jsonb_build_object('title',t,'description',d,'beforeLabel','BEFORE','afterLabel','AFTER','instagramUrl','',
+  'videoUrl','/videos/'||s||'-after.mp4','posterUrl','/videos/'||s||'-after.jpg',
+  'beforeVideoUrl','/videos/'||s||'-before.mp4','afterVideoUrl','/videos/'||s||'-after.mp4',
+  'beforePosterUrl','/videos/'||s||'-before.jpg','afterPosterUrl','/videos/'||s||'-after.jpg'), n
+from (values (0,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
+  (1,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
 insert into comparisons (id, data, position)
 select 'cmp-seed-' || n, jsonb_build_object('title','Reel 0'||n,
   'description','Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.',
   'beforeLabel','BEFORE','afterLabel','AFTER','videoUrl','','posterUrl','','beforeVideoUrl','','afterVideoUrl','',
-  'beforePosterUrl','','afterPosterUrl','','instagramUrl','https://www.instagram.com/reel/'||code||'/'), n
+  'beforePosterUrl','','afterPosterUrl','','instagramUrl','https://www.instagram.com/reel/'||code||'/'), n+1
 from (values (1,'DblGVEPB0hQ'),(2,'DfkCw1rOMni'),(3,'DfGVvcABgWT')) v(n,code) on conflict do nothing;
