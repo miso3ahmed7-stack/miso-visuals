@@ -1,0 +1,47 @@
+# Builds the Fahim installer on Windows, installs it there, opens it, and offers it for download only if it works.
+name: Fahim for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/ecstatic-ride-f8ictp]
+    paths: ['fahim/apps/desktop/**', 'fahim/packages/local-runtime/**', 'fahim/package-lock.json', '.github/workflows/fahim-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: fahim-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: fahim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: fahim/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run desktop:windows
+      - name: Install it and use it
+        run: node apps/desktop/test/installed.mjs
+      - name: Keep the logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: fahim/apps/desktop/test-results
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fahim-Setup
+          path: fahim/apps/desktop/dist/Fahim-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -17,3 +17,4 @@ uploads/
 # Desktop build output and downloaded parts
 apps/desktop/build/
 apps/desktop/vendor/
+apps/desktop/test-results/
