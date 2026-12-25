@@ -1,12 +1,13 @@
+// Runs the API alone, with every setting given from outside. Development uses it now, and a cloud server can later.
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { connect } from './database.ts';
 
 try {
   const config = readConfig(process.env);
-  const database = connect(config.database, (error) => app.log.warn({ reason: error.message }, 'database problem'));
-  const app = buildApp(database, { level: config.logLevel });
-  await app.listen(config.api);
+  const database = connect({ connectionString: config.databaseUrl }, (error) => app.log.warn({ reason: error.message }, 'database problem'));
+  const app = buildApp({ database, allowedHosts: config.allowedHosts, logger: { level: config.logLevel } });
+  await app.listen({ host: '127.0.0.1', port: config.port });
 
   const stop = async () => {
     await app.close();

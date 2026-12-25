@@ -27,11 +27,11 @@ export function StatusPage() {
   const allGood = api === 'ok' && database === 'ok';
   return (
     <div className="mx-auto max-w-lg px-4 py-10">
-      <h1 role="status" className="text-3xl">{api === 'wait' ? 'بنفحص…' : allGood ? 'كل حاجة شغالة' : 'فيه جزء مش شغال'}</h1>
+      <h1 aria-live="polite" className="text-3xl">{api === 'wait' ? 'بنفحص…' : allGood ? 'كل حاجة شغالة' : 'فيه جزء مش شغال'}</h1>
       <ul className="my-6">
         <Row name="الواجهة" status="ok" />
-        <Row name="السيرفر" status={api} help="ارجع للـTerminal وشوف آخر رسالة." />
-        <Row name="الداتابيز" status={database} help="اتأكد إن Docker Desktop مفتوح." />
+        <Row name="السيرفر" status={api} help="اقفل فاهم وافتحه تاني." />
+        <Row name="الداتابيز" status={database} help="اقفل فاهم وافتحه تاني. بياناتك محفوظة." />
       </ul>
       {!allGood && api !== 'wait' && <Button onClick={() => void refresh()}>افحص تاني</Button>}
     </div>

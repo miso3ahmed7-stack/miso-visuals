@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 export const HealthResponse = z.object({
+  app: z.literal('fahim'),
   status: z.enum(['ok', 'degraded']),
   database: z.enum(['up', 'down']),
   aiProvider: z.literal('mock'),

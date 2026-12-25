@@ -1,46 +1,45 @@
 # فاهم
 
-بيفهم المحاضرة، يشرحها بالمصري، ويمتحنك فيها. شغال بالكامل على جهازك.
+بيفهم المحاضرة، يشرحها بالمصري، ويمتحنك فيها. شغال بالكامل على جهازك، كبرنامج Desktop أو من المتصفح.
 
-## أول مرة
+## للاستخدام
 
-محتاج [Git](https://git-scm.com) و[Node.js LTS](https://nodejs.org) و[Docker Desktop](https://www.docker.com/products/docker-desktop). الأوامر من جوه فولدر `fahim`:
+شغّل `Fahim-Setup-….exe` وافتح أيقونة «فاهم». السيرفر والداتابيز بيبدأوا ويقفلوا معاه لوحدهم.
+وهو مفتوح، نفس التطبيق ونفس البيانات على http://localhost:4000 من المتصفح.
+
+بياناتك في `%LOCALAPPDATA%\Fahim`، ومش بتتمسح لو شلت البرنامج.
+لو اسم المستخدم في Windows بالعربي، هتلاقيها في `C:\ProgramData\Fahim`.
+
+## للتطوير
+
+محتاج [Git](https://git-scm.com) و[Node.js LTS](https://nodejs.org). من جوه فولدر `fahim`:
 
 ```bash
 npm install
-npm run setup
 npm run doctor
-```
-
-## كل يوم
-
-افتح Docker Desktop، وبعدها:
-
-```bash
 npm run dev
 ```
 
-التطبيق على http://localhost:5173، و`Ctrl+C` بيوقفه.
-
-## الأوامر
-
 | الأمر | بيعمل إيه |
 | --- | --- |
-| `npm run setup` | يعمل ملف `.env` بباسورد جديد، ويركّب فحص الأسرار |
+| `npm run dev` | التطبيق في المتصفح، وبيتحدّث مع كل تعديل في الكود |
+| `npm run dev:phone` | نفسه، ومعاه رابط للموبايل على نفس الـWi-Fi |
+| `npm run desktop` | برنامج الـDesktop من الكود |
+| `npm start` | النسخة النهائية في المتصفح |
+| `npm run desktop:windows` | يبني مثبّت Windows في `apps/desktop/dist` |
 | `npm run doctor` | يفحص الجهاز ويقول الناقص |
-| `npm run dev` | يشغّل الداتابيز والسيرفر والواجهة |
-| `npm run dev:phone` | نفس `dev`، ومعاه رابط يفتح من الموبايل على نفس الـWi-Fi |
-| `npm run db:stop` | يوقف الداتابيز. البيانات بتفضل محفوظة |
+| `npm run setup` | يركّب فحص الأسرار قبل كل commit |
 | `npm run check` | كل الفحوصات: lint والأنواع والاختبارات |
 
 ## الفولدرات
 
-- `apps/web`: الواجهة (React).
-- `apps/api`: السيرفر (Fastify). الوحيد اللي بيشوف الأسرار والداتابيز.
+- `apps/web`: الواجهة الوحيدة (React). الـWeb والـDesktop بيعرضوها هي نفسها.
+- `apps/api`: السيرفر (Fastify). `local.ts` بيشغّل كل حاجة على الجهاز، و`main.ts` بيشغّل السيرفر لوحده.
+- `apps/desktop`: نافذة Electron. مفيهاش أي خاصية من خصائص المنتج.
+- `packages/local-runtime`: الداتابيز والإعدادات ومكان البيانات على الجهاز.
 - `packages/ui`: الـDesign System. الألوان والخطوط في `theme.css`، والمعاينة على `/design`.
-- `packages/contracts`: أشكال البيانات المشتركة بين الاتنين.
-- `scripts`: أوامر المشروع.
+- `packages/contracts`: أشكال البيانات المشتركة بين السيرفر والواجهة.
 
 الشاشات دلوقتي نماذج على بيانات تجريبية من `apps/web/src/samples`.
 
-المستودع ده Public: `.env` والمحاضرات والبيانات ممنوع تترفع، وفيه فحص بيوقف أي commit فيه حاجة منهم.
+المستودع ده Public: المفاتيح والمحاضرات والبيانات ممنوع تترفع، وفيه فحص بيوقف أي commit فيه حاجة منهم.

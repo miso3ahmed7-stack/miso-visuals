@@ -7,10 +7,10 @@ import ts from 'typescript-eslint';
 const noApps = { patterns: [{ group: ['@fahim/api', '@fahim/web', '@fahim/api/*', '@fahim/web/*', '**/apps/*'], message: 'Shared code must not depend on an app.' }] };
 
 export default ts.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'data/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'apps/desktop/{build,vendor,dist}/**'] },
   js.configs.recommended,
   ...ts.configs.strict,
-  { files: ['scripts/**', 'apps/api/**', '*.js', '*.ts'], languageOptions: { globals: globals.node } },
+  { files: ['scripts/**', 'apps/api/**', 'apps/desktop/**', 'packages/local-runtime/**', '*.js', '*.ts'], languageOptions: { globals: globals.node } },
   { files: ['apps/web/**', 'packages/ui/**'], languageOptions: { globals: globals.browser }, ...hooks.configs.flat.recommended },
   { files: ['packages/**', 'apps/**'], rules: { 'no-restricted-imports': ['error', noApps] } },
 );

@@ -5,10 +5,8 @@ import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const ENV_FILE = path.join(ROOT, '.env');
 
 export const ok = (text) => console.log(`  ✔ ${text}`);
 export const bad = (text, fix) => console.log(`  ✘ ${text}\n      ${fix}`);
@@ -18,7 +16,10 @@ export function output(command, args) {
   const run = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', timeout: 20000, windowsHide: true });
   return run.status === 0 ? run.stdout.trim() : null;
 }
-export const readEnv = () => (existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, 'utf8')) : null);
+
+/** PostgreSQL on Windows needs three Microsoft files that most computers have, but not all. */
+export const missingWindowsRuntime = () =>
+  process.platform === 'win32' && ['vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll'].some((file) => !existsSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', file)));
 
 export const nodeIsNew = (version = process.versions.node) => {
   const [major, minor] = version.split('.').map(Number);
