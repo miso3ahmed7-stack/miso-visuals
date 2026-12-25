@@ -6,10 +6,10 @@ export type Playable = { videoUrl: string; instagramUrl: string; posterUrl: stri
 export const playable = (p: Pick<Playable, "videoUrl" | "instagramUrl">) => !!parseVideo(p.videoUrl) || !!parseInstagram(p.instagramUrl);
 
 /** Real video files and YouTube/Vimeo play directly; Instagram only through its official embed. */
-export default function Player({ item }: { item: Playable }) {
+export default function Player({ item, onEnded, onProgress }: { item: Playable; onEnded?: () => void; onProgress?: (k: number) => void }) {
   const v = parseVideo(item.videoUrl);
   const ig = parseInstagram(item.instagramUrl);
-  if (v?.kind === "file") return <video className="player" src={v.src} poster={item.posterUrl || undefined} controls autoPlay playsInline />;
+  if (v?.kind === "file") return <video className="player" src={v.src} poster={item.posterUrl || undefined} controls autoPlay playsInline onEnded={onEnded} onTimeUpdate={(e) => onProgress?.(e.currentTarget.currentTime / (e.currentTarget.duration || 1))} />;
   if (v) return <iframe className="player" src={v.src} title={item.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />;
   if (ig) return <InstagramEmbed embedUrl={ig.embedUrl} permalink={ig.permalink} title={item.title} />;
   return null;

@@ -33,6 +33,19 @@ export const stage = {
   hero: 0,
 };
 
+/** The run of videos, shared by the tunnel that shows them and the guide that walks visitors through them. */
+export const reels = {
+  /** Position in the tunnel, in videos: 2 means the third one is in front. */
+  cur: -9,
+  titles: [] as string[],
+  seen: new Set<number>(),
+  /** Index of the video open in the player, or -1. */
+  open: -1,
+  /** 0–1 through the open video. */
+  played: 0,
+  go: (() => {}) as (i: number) => void,
+};
+
 export const scroller: { lenis: Lenis | null } = { lenis: null };
 export function scrollTo(target: string | number) {
   if (scroller.lenis) scroller.lenis.scrollTo(target, { duration: 1.6 });

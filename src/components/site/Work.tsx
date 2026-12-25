@@ -1,9 +1,9 @@
 "use client";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FRAMES } from "@/lib/defaults";
 import { parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
-import { clamp, gsap, MOTION_OK, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
+import { clamp, gsap, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
 /** How long the ring of frames holds the screen before the first project, in project-lengths. */
@@ -18,6 +18,20 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<Project | null>(null);
   const total = projects.length;
+  const list = projects.filter(playable);
+  const at = open ? list.indexOf(open) : -1;
+  const titles = projects.map((p) => p.title).join("\n");
+  useEffect(() => void (reels.titles = titles.split("\n")), [titles]);
+  useEffect(() => {
+    reels.open = open ? projects.indexOf(open) : -1;
+    reels.played = 0;
+    if (reels.open >= 0) mark(reels.open);
+  }, [open, projects]);
+  /** Remember what has been watched, and fill its segment. */
+  const mark = (i: number) => {
+    reels.seen.add(i);
+    root.current?.querySelectorAll<HTMLElement>(".rail button")[i]?.setAttribute("data-seen", "true");
+  };
 
   useGSAP(
     () => {
@@ -28,6 +42,11 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         const planes = [...el.querySelectorAll<HTMLElement>(".plane")];
         const caps = [...el.querySelectorAll<HTMLElement>(".work-cap")];
         const clips = planes.map((pl) => pl.querySelector("video"));
+        const rail = el.querySelector<HTMLElement>(".rail")!;
+        const bars = [...rail.querySelectorAll<HTMLElement>("button")];
+        const times = clips.map((v, i) => () => bars[i].style.setProperty("--t", String((v!.currentTime / (v!.duration || 1)).toFixed(3))));
+        clips.forEach((v, i) => v?.addEventListener("timeupdate", times[i]));
+        let front = -1, dwell: ReturnType<typeof setTimeout>;
         const run = (i: number, on: boolean) => {
           const v = clips[i];
           if (!v || on === !v.paused) return;
@@ -36,6 +55,16 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         const place = (p: number, live = false) => {
           const cur = -1 - HEAD + p * (total + HEAD + 0.35);
           const h = cur + 1;
+          reels.cur = live ? cur : -9;
+          rail.style.opacity = String(clamp((h - 0.45) * 4));
+          rail.style.visibility = h > 0.46 ? "visible" : "hidden";
+          const now = live && cur > -0.45 ? Math.min(total - 1, Math.round(cur)) : -1;
+          if (now !== front) {
+            front = now;
+            bars.forEach((b, i) => (b.dataset.on = String(i === now)));
+            clearTimeout(dwell);
+            if (now >= 0) dwell = setTimeout(() => mark(now), 2500);
+          }
           head.style.transform = `translate3d(0,0,${h > 0 ? h * 1500 : h * 260}px)`;
           head.style.setProperty("--o", String(clamp(1 - (h - 0.2) * 2.2)));
           head.style.setProperty("--spin", `${h * -150}deg`);
@@ -61,18 +90,22 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         };
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onUpdate: (s) => place(s.progress, s.isActive), onRefresh: (s) => place(s.progress, s.isActive), onToggle: (s) => place(s.progress, s.isActive) });
         place(st.progress, st.isActive);
+        reels.go = (i) => scrollTo(st.start + ((i + 1 + HEAD) / (total + HEAD + 0.35)) * (st.end - st.start));
         // Tabbing to a frame flies the camera to it.
         const focus = (e: FocusEvent) => {
           const i = planes.indexOf((e.target as HTMLElement).closest(".plane") as HTMLElement);
           if (i < 0 || !(e.target as HTMLElement).matches(":focus-visible")) return;
-          scrollTo(st.start + ((i + 1 + HEAD) / (total + HEAD + 0.35)) * (st.end - st.start));
+          reels.go(i);
         };
         el.addEventListener("focusin", focus);
         return () => {
           el.removeEventListener("focusin", focus);
+          clearTimeout(dwell);
+          clips.forEach((v, i) => v?.removeEventListener("timeupdate", times[i]));
+          reels.cur = -9;
           clips.forEach((_, i) => run(i, false));
           st.kill();
-          [head, ...planes, ...caps].forEach((n) => n.removeAttribute("style"));
+          [head, rail, ...planes, ...caps].forEach((n) => n.removeAttribute("style"));
         };
       });
     },
@@ -105,6 +138,9 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
             </button>
           </article>
         ))}
+        <ol className="rail" aria-label="Videos">
+          {projects.map((p, i) => <li key={p.id}><button type="button" onClick={() => reels.go(i)} aria-label={`Go to ${p.title}, ${i + 1} of ${total}`}><i /></button></li>)}
+        </ol>
         <div className="work-caps">
           {projects.map((p) => (
             <div key={p.id} className="work-cap">
@@ -120,10 +156,12 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         {open && (
           <div className="screening-in">
             <div className="screening-bar">
-              <p>{open.title}</p>
+              <p aria-live="polite">{open.title} <span>{at + 1} of {list.length}</span></p>
+              {at > 0 && <button type="button" className="btn" onClick={() => setOpen(list[at - 1])}>Previous</button>}
+              {at < list.length - 1 && <button type="button" className="btn btn-lit screening-next" onClick={() => setOpen(list[at + 1])}>Next video</button>}
               <button type="button" className="btn" onClick={() => dialog.current?.close()}>Close</button>
             </div>
-            <div className="screen"><Player item={open} /></div>
+            <div className="screen"><Player key={open.id} item={open} onProgress={(k) => void (reels.played = k)} onEnded={() => at < list.length - 1 && setOpen(list[at + 1])} /></div>
           </div>
         )}
       </dialog>
