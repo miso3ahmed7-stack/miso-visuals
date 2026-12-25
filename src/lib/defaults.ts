@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
       "My work starts long before the timeline. I look for the idea worth telling, then build the pacing, the sound, the typography and the movement around it. Every cut has a reason. Every transition carries the story forward.",
       "Raw footage is a starting point, not a limit. My job is to take what's there and turn it into something deliberate, cinematic and unmistakably yours.",
     ],
-    imageUrl: "",
+    imageUrl: "/ahmed-khamis.webp",
     imageAlt: "Portrait of Ahmed Khamis",
   },
   services: [

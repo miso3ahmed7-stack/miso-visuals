@@ -47,18 +47,52 @@ export function Services({ s }: { s: SiteSettings }) {
   );
 }
 
+/** A cut-out portrait stands in the light with the name behind it; the copy follows below. */
 export function About({ s }: { s: SiteSettings }) {
   const root = useRef<HTMLElement>(null);
+  const cutout = /\.(png|webp)(\?|$)/i.test(s.about.imageUrl);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         litWords(root.current!);
-        gsap.fromTo(".portrait-in", { yPercent: -7, scale: 1.15 }, { yPercent: 7, scale: 1.15, ease: "none", scrollTrigger: { trigger: ".portrait", start: "top bottom", end: "bottom top", scrub: true } });
+        if (cutout) {
+          gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".stand", start: "top 85%", end: "bottom bottom", scrub: true } })
+            .fromTo(".stand-man", { yPercent: 16, scale: 0.94 }, { yPercent: 0, scale: 1, duration: 0.62, ease: "power2.out" }, 0)
+            .fromTo(".stand-a", { xPercent: 45, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
+            .fromTo(".stand-b", { xPercent: -45, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
+            .fromTo(".stand-role", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.2 }, 0.55)
+            .to(".stand-man", { scale: 1.05, duration: 0.38 }, 0.62);
+        } else {
+          gsap.fromTo(".portrait-in", { yPercent: -7, scale: 1.15 }, { yPercent: 7, scale: 1.15, ease: "none", scrollTrigger: { trigger: ".portrait", start: "top bottom", end: "bottom top", scrub: true } });
+        }
       });
     },
-    { scope: root },
+    { scope: root, dependencies: [cutout] },
   );
+  const names = s.ownerName.trim().split(/\s+/);
+  const last = names.length > 1 ? names.pop() : "";
+  const copy = (
+    <>
+      <p className="lead" data-lit=""><Rich text={s.about.heading} /></p>
+      <div className="about-text">{s.about.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>
+    </>
+  );
+  if (cutout) {
+    return (
+      <section ref={root} id="about" aria-labelledby="about-title">
+        <div className="stand" data-scene="portrait">
+          <div className="pin">
+            <h2 id="about-title"><span className="stand-a">{names.join(" ")}</span> <span className="stand-b">{last}</span></h2>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="stand-man" src={s.about.imageUrl} alt={s.about.imageAlt} loading="lazy" />
+            <p className="stand-role">{s.role}</p>
+          </div>
+        </div>
+        <div className="about-below" data-scene="about">{copy}</div>
+      </section>
+    );
+  }
   const initials = s.ownerName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2);
   return (
     <section ref={root} id="about" data-scene="about" className="about" aria-labelledby="about-title">
@@ -73,8 +107,7 @@ export function About({ s }: { s: SiteSettings }) {
       <div className="about-copy">
         <h2 id="about-title">{s.ownerName}</h2>
         <p className="role">{s.role}</p>
-        <p className="lead" data-lit=""><Rich text={s.about.heading} /></p>
-        {s.about.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+        {copy}
       </div>
     </section>
   );

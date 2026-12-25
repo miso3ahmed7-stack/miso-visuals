@@ -161,7 +161,7 @@ function AboutImage({ s, setS, error }: { s: SiteSettings; setS: React.Dispatch<
         label="Portrait (optional)"
         defaultValue={s.about.imageUrl}
         error={error}
-        hint="Leave empty to show the typographic monogram."
+        hint="A PNG or WebP with a transparent background stands in the light. A JPG gets a frame. Empty shows a monogram."
         onValueChange={(v) => setS((p) => ({ ...p, about: { ...p.about, imageUrl: v } }))}
       />
       <Field label="Portrait alt text" htmlFor="alt">

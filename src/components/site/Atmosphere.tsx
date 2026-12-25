@@ -46,6 +46,7 @@ const SCENES: Record<string, Scene> = {
   viewer: { x: 0.95, y: 0.6, ang: -2.45, spread: 0.6, power: 0.62, turn: -0.3 },
   timeline: { x: 0, y: 0.8, ang: -1.571, spread: 0.42, power: 0.95, turn: 0.18 },
   services: { x: -1.05, y: 0.25, ang: -0.35, spread: 0.45, power: 0.55, turn: 0.45 },
+  portrait: { x: 0, y: 0.2, ang: 0, spread: 5, power: 0.62, turn: 0 },
   about: { x: 0.8, y: 0.7, ang: -2.2, spread: 0.5, power: 0.8, turn: -0.35 },
   contact: { x: 0, y: -0.78, ang: 1.571, spread: 1.25, power: 1.25, turn: 0 },
 };
