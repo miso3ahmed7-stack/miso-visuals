@@ -10,8 +10,14 @@ if (typeof window !== "undefined") {
   ScrollTrigger.config({ ignoreMobileResize: true });
 }
 
-export const MOTION_OK = "(prefers-reduced-motion: no-preference)";
-export const reducedMotion = () => typeof window !== "undefined" && !window.matchMedia(MOTION_OK).matches;
+/**
+ * Motion is on for everyone. Many phones and PCs report "reduce motion" just because of battery saver
+ * or a performance setting, which hid the whole experience. Visitors who do want a still page use the
+ * switch (MotionToggle); their choice is stored and applied to <html> before first paint.
+ */
+export const reducedMotion = () => typeof document !== "undefined" && document.documentElement.dataset.motion === "off";
+/** Media query handed to gsap.matchMedia. */
+export const MOTION_OK = reducedMotion() ? "not all" : "all";
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** Values the scroll choreography hands to the light (Atmosphere) every frame. */

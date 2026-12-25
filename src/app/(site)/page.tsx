@@ -3,6 +3,7 @@ import Atmosphere from "@/components/site/Atmosphere";
 import { TheCut, Viewer } from "@/components/site/Compare";
 import { hasSplit } from "@/lib/media";
 import Hero from "@/components/site/Hero";
+import MotionToggle from "@/components/site/MotionToggle";
 import Nav from "@/components/site/Nav";
 import Process from "@/components/site/Process";
 import { About, Contact, Services } from "@/components/site/Sections";
@@ -36,10 +37,12 @@ export default async function Page() {
   };
   return (
     <div className="site">
+      <script dangerouslySetInnerHTML={{ __html: `try{var m=localStorage.getItem("mv:motion");if(m)document.documentElement.dataset.motion=m}catch(e){}` }} />
       <a className="skip" href="#work">Skip to work</a>
       <Atmosphere />
       <div className="opening" aria-hidden="true"><i /></div>
       <Nav brand={s.brand} links={links} />
+      <div className="motion-hint"><MotionToggle /></div>
       <main>
         <Hero s={s} />
         <Work projects={ordered} instagramUrl={s.contact.instagramUrl} />

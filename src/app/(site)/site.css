@@ -229,7 +229,7 @@
 }
 
 /* No motion: every pinned scene becomes an ordinary, fully readable section. */
-@media (prefers-reduced-motion: reduce) {
+html[data-motion="off"] {
   .opening { display: none; }
   .site *, .site *::before { animation: none !important; transition: none !important; }
   .hero, .work, .process, .thecut { height: auto; }
@@ -252,3 +252,9 @@
   .playhead { display: none; }
   .svc { --k: 0.6; }
 }
+
+/* Offered up front only to devices that ask for less motion; everyone can find it in the footer. */
+.motion-hint { display: none; position: absolute; top: 84px; right: var(--gut); z-index: 45; }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion]) .motion-hint { display: block; } }
+.motion-switch { min-height: 40px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.motion-hint .motion-switch { padding: 0 16px; border-radius: 99px; background: rgb(1 8 4 / 0.8); font-size: 0.875rem; }

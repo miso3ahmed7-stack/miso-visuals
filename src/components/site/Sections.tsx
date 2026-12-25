@@ -2,6 +2,7 @@
 import { useRef } from "react";
 import type { SiteSettings } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
+import MotionToggle from "./MotionToggle";
 import Rich from "./Rich";
 
 /** Lights an element's words one by one as it crosses the screen. */
@@ -105,6 +106,7 @@ export function Contact({ s }: { s: SiteSettings }) {
         <p>{s.footer.tagline}</p>
         <p>{s.footer.note}</p>
         <p>© {new Date().getFullYear()} {s.brand}, {s.ownerName}</p>
+        <MotionToggle />
       </footer>
     </section>
   );
