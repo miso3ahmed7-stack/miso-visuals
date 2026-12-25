@@ -155,7 +155,7 @@ html[data-seen] .hero-man { animation-delay: 0.45s; }
 /* The ring: stills from the edits, orbiting the title. */
 .ring { --R: min(31vw, 62svh, 540px); width: 0; height: 0; transform-style: preserve-3d; transform: translateY(-3svh) rotateX(-24deg) rotateZ(-4deg) rotateY(var(--spin, 0deg)); }
 .ring-spin { transform-style: preserve-3d; animation: orbit 46s linear infinite; }
-.ring img { position: absolute; max-width: none; height: auto; width: calc(var(--R) * 0.29); aspect-ratio: 9/16; left: calc(var(--R) * -0.145); top: calc(var(--R) * -0.258); border-radius: 8px; opacity: var(--o); box-shadow: 0 0 0 1px rgb(120 255 175 / 0.5), 0 0 34px rgb(31 255 122 / 0.28); transform: rotateY(calc(360deg / var(--n) * var(--i))) translateZ(var(--R)); }
+.ring img { position: absolute; max-width: none; height: auto; width: calc(var(--R) * 0.27); aspect-ratio: 9/16; left: calc(var(--R) * -0.135); top: calc(var(--R) * -0.24); border-radius: 8px; opacity: var(--o); box-shadow: 0 0 0 1px rgb(120 255 175 / 0.5), 0 0 34px rgb(31 255 122 / 0.28); transform: rotateY(calc(360deg / var(--n) * var(--i))) translateZ(var(--R)); }
 @keyframes orbit { to { transform: rotateY(-360deg); } }
 .work-head h2 { font-size: min(8.8vw, 17svh); color: #f2fff7; }
 .plane { pointer-events: none; }

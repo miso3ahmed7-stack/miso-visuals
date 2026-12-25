@@ -71,6 +71,7 @@ export const emptyComparison = (): Comparison => ({
 
 /** Finished edits with their raw cuts, served from public/videos/<slug>-{before,after}.{mp4,jpg}. */
 const EDITS = [
+  { slug: "muscle-guide", title: "Muscle guide", description: "Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide." },
   { slug: "full-body", title: "Full body workout", description: "Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps." },
   { slug: "biceps", title: "Biceps workout", description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade." },
 ].map(({ slug, ...e }) => ({ slug, text: e, before: `/videos/${slug}-before`, after: `/videos/${slug}-after` }));
@@ -105,4 +106,4 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
 }
 
 /** Stills from the finished edits (public/frames), shown in the 3D ring. Interleaved so neighbours differ. */
-export const FRAMES = ["01", "11", "04", "12", "05", "13", "02", "14", "06", "10", "03", "09", "07", "08"].map((n) => `/frames/${n}.webp`);
+export const FRAMES = ["01", "15", "11", "04", "17", "12", "05", "19", "13", "02", "16", "14", "06", "18", "10", "03", "20", "07", "21", "09"].map((n) => `/frames/${n}.webp`);

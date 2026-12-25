@@ -8,13 +8,12 @@ import { gsap, MOTION_OK, reducedMotion, ScrollTrigger, stage, useGSAP } from ".
 import Player, { playable } from "./Player";
 
 /** Plays the raw and the finished video as one: only while on screen, and locked to the same frame. */
-function usePair(box: RefObject<HTMLElement | null>, on: boolean, from = 0) {
+function usePair(box: RefObject<HTMLElement | null>, on: boolean) {
   const a = useRef<HTMLVideoElement>(null);
   const b = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!on || !box.current) return;
     const still = reducedMotion();
-    if (from) for (const v of [a.current, b.current]) if (v && !v.currentTime) v.currentTime = from;
     let raf = 0;
     const lock = () => {
       raf = requestAnimationFrame(lock);
@@ -39,15 +38,14 @@ function usePair(box: RefObject<HTMLElement | null>, on: boolean, from = 0) {
       io.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, [box, on, from]);
+  }, [box, on]);
   return { a, b };
 }
 
 /** Part one: the edit sweeps across the whole screen as you scroll. */
 export function TheCut({ item }: { item?: Comparison }) {
   const root = useRef<HTMLElement>(null);
-  // Start where the graphics are, so the difference reads at first sight.
-  const { a, b } = usePair(root, !!item, 16);
+  const { a, b } = usePair(root, !!item);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();

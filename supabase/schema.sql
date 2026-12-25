@@ -24,18 +24,20 @@ on conflict (id) do nothing;
 insert into projects (id, data, position)
 select 'prj-'||s, jsonb_build_object('title',t,'description',d,'category','Fitness reel','year','','coverUrl','','instagramUrl','',
   'videoUrl','/videos/'||s||'-after.mp4','posterUrl','/videos/'||s||'-after.jpg','featured',n=0), n
-from (values (0,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
-  (1,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
+from (values (0,'muscle-guide','Muscle guide','Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide.'),
+  (1,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
+  (2,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
 insert into comparisons (id, data, position)
 select 'cmp-'||s, jsonb_build_object('title',t,'description',d,'beforeLabel','BEFORE','afterLabel','AFTER','instagramUrl','',
   'videoUrl','/videos/'||s||'-after.mp4','posterUrl','/videos/'||s||'-after.jpg',
   'beforeVideoUrl','/videos/'||s||'-before.mp4','afterVideoUrl','/videos/'||s||'-after.mp4',
   'beforePosterUrl','/videos/'||s||'-before.jpg','afterPosterUrl','/videos/'||s||'-after.jpg'), n
-from (values (0,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
-  (1,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
+from (values (0,'muscle-guide','Muscle guide','Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide.'),
+  (1,'full-body','Full body workout','Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps.'),
+  (2,'biceps','Biceps workout','Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.')) v(n,s,t,d) on conflict do nothing;
 insert into comparisons (id, data, position)
 select 'cmp-seed-' || n, jsonb_build_object('title','Reel 0'||n,
   'description','Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.',
   'beforeLabel','BEFORE','afterLabel','AFTER','videoUrl','','posterUrl','','beforeVideoUrl','','afterVideoUrl','',
-  'beforePosterUrl','','afterPosterUrl','','instagramUrl','https://www.instagram.com/reel/'||code||'/'), n+1
+  'beforePosterUrl','','afterPosterUrl','','instagramUrl','https://www.instagram.com/reel/'||code||'/'), n+2
 from (values (1,'DblGVEPB0hQ'),(2,'DfkCw1rOMni'),(3,'DfGVvcABgWT')) v(n,code) on conflict do nothing;
