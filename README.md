@@ -23,6 +23,9 @@ Both need `ADMIN_SESSION_SECRET` (32+ characters). With neither, the dashboard i
 - `src/components/site/Atmosphere.tsx`: the light. `SCENES` sets its position per section.
 - `src/components/site/Hero.tsx`, `Work.tsx`, `Compare.tsx`, `Process.tsx`: the scroll scenes.
 - `src/app/(site)/site.css`: colours, glow and layout.
+- `src/components/site/wordmark-scene.ts`: the metal 3D wordmark. `glyphs.json` holds the letter outlines (Anybody, width 110, weight 900). Brands with other characters fall back to plain text.
+- `src/components/site/EditMark.tsx`: the playhead that follows the mouse or finger.
+- `public/frames/`: stills in the 3D ring, listed in `FRAMES` (`src/lib/defaults.ts`).
 - `src/lib/store/`: the content backends.
 
 Instagram reels only play through Instagram's own embed; upload a video in the dashboard to play it directly.

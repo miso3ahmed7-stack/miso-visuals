@@ -1,11 +1,13 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
+import { FRAMES } from "@/lib/defaults";
 import { parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
-const LEAD = 0.9;
+/** How long the ring of frames holds the screen before the first project, in project-lengths. */
+const HEAD = 0.75;
 
 /**
  * The camera flies down the beam; every project is a frame hanging in it.
@@ -32,10 +34,11 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
           if (on) { v.muted = true; v.play().catch(() => {}); } else v.pause();
         };
         const place = (p: number, live = false) => {
-          const cur = -1 - 0.25 + p * (total + 0.25 + 0.35);
+          const cur = -1 - HEAD + p * (total + HEAD + 0.35);
           const h = cur + 1;
-          head.style.transform = `translate3d(0,0,${h * 900}px)`;
-          head.style.opacity = String(clamp(1 - (h - 0.15) * 2));
+          head.style.transform = `translate3d(0,0,${h > 0 ? h * 1500 : h * 260}px)`;
+          head.style.setProperty("--o", String(clamp(1 - (h - 0.2) * 2.2)));
+          head.style.setProperty("--spin", `${h * -150}deg`);
           head.style.visibility = h > 0.75 ? "hidden" : "visible";
           planes.forEach((pl, i) => {
             const d = i - cur;
@@ -44,7 +47,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
             const side = i % 2 ? -1 : 1;
             const z = d > 0 ? -e * 2100 : -e * 1500;
             pl.style.transform = `translate3d(${side * (d > 0 ? d * 34 : d * -60)}%,0,${z}px) rotateY(${clamp(d, -1, 1) * -16 * side}deg)`;
-            const o = d > 0 ? clamp(1.55 - d * 0.85) : clamp(1 + (d + 0.12) * 2.6);
+            const o = (d > 0 ? clamp(1.55 - d * 0.85) : clamp(1 + (d + 0.12) * 2.6)) * clamp((h - 0.2) * 3); // wait for the ring to clear
             pl.style.opacity = String(o);
             pl.style.visibility = o <= 0.01 ? "hidden" : "visible";
             pl.style.zIndex = String(100 - i);
@@ -62,7 +65,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         const focus = (e: FocusEvent) => {
           const i = planes.indexOf((e.target as HTMLElement).closest(".plane") as HTMLElement);
           if (i < 0 || !(e.target as HTMLElement).matches(":focus-visible")) return;
-          scrollTo(st.start + ((i + 1.25) / (total + 0.6)) * (st.end - st.start));
+          scrollTo(st.start + ((i + 1 + HEAD) / (total + HEAD + 0.35)) * (st.end - st.start));
         };
         el.addEventListener("focusin", focus);
         return () => {
@@ -83,14 +86,20 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
     scroller.lenis?.stop();
   };
   return (
-    <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + LEAD } as CSSProperties} aria-labelledby="work-title">
+    <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + HEAD + 0.35 } as CSSProperties} aria-labelledby="work-title">
       <div className="pin">
         <div className="work-head">
+          <div className="ring" aria-hidden="true" style={{ "--n": FRAMES.length } as CSSProperties}>
+            <div className="ring-spin">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {FRAMES.map((f, i) => <img key={f} src={f} alt="" fetchPriority="low" decoding="async" style={{ "--i": i } as CSSProperties} />)}
+            </div>
+          </div>
           <h2 id="work-title">Selected work</h2>
         </div>
         {projects.map((p) => (
           <article key={p.id} className="plane" aria-label={p.title}>
-            <button type="button" className="frame" onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
+            <button type="button" className="frame" data-tilt="" onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
               <Cover p={p} />
               {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>{parseVideo(p.videoUrl)?.kind === "file" ? "Play with sound" : "Play"}</span>}
             </button>

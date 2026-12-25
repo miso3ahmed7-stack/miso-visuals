@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { isCutout } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
 import MotionToggle from "./MotionToggle";
@@ -50,7 +51,7 @@ export function Services({ s }: { s: SiteSettings }) {
 /** A cut-out portrait stands in the light with the name behind it; the copy follows below. */
 export function About({ s }: { s: SiteSettings }) {
   const root = useRef<HTMLElement>(null);
-  const cutout = /\.(png|webp)(\?|$)/i.test(s.about.imageUrl);
+  const cutout = isCutout(s.about.imageUrl);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();

@@ -29,6 +29,8 @@ export const stage = {
   /** True while an opaque section fills the screen, so the GPU can rest. */
   covered: false,
   velocity: 0,
+  /** Progress through the hero, 0–1. */
+  hero: 0,
 };
 
 export const scroller: { lenis: Lenis | null } = { lenis: null };

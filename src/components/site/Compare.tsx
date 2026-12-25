@@ -169,7 +169,7 @@ function Monitor({ item }: { item: Comparison }) {
 
   return (
     <div ref={root} className="monitor-wrap">
-      <div className="monitor" style={{ "--x": x } as CSSProperties}>
+      <div className="monitor" data-tilt="" style={{ "--x": x } as CSSProperties}>
         {embed ? (
           <Player item={item} />
         ) : (

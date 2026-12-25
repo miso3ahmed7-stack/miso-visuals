@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Atmosphere from "@/components/site/Atmosphere";
 import { TheCut, Viewer } from "@/components/site/Compare";
 import { hasSplit } from "@/lib/media";
+import EditMark from "@/components/site/EditMark";
 import Hero from "@/components/site/Hero";
 import MotionToggle from "@/components/site/MotionToggle";
 import Nav from "@/components/site/Nav";
@@ -53,6 +54,7 @@ export default async function Page() {
         <Contact s={s} />
       </main>
       <SmoothScroll />
+      <EditMark />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     </div>
   );

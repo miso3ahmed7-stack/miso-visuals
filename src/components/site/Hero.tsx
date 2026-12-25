@@ -1,8 +1,10 @@
 "use client";
 import { useRef, type CSSProperties } from "react";
+import { isCutout } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
 import { gsap, MOTION_OK, stage, useGSAP } from "./motion";
 import Rich from "./Rich";
+import Wordmark3D from "./Wordmark3D";
 
 /** The underscore in the wordmark is the light: it stretches into a flare, then opens like an aperture. */
 export default function Hero({ s }: { s: SiteSettings }) {
@@ -29,12 +31,17 @@ export default function Hero({ s }: { s: SiteSettings }) {
           ap.style.visibility = box.on ? "visible" : "hidden";
           bar.style.opacity = box.on ? "0" : "1";
           stage.line = box.line;
+          // The slit burns bright, then the room behind it takes over as it opens.
+          ap.style.setProperty("--slit", String(Math.max(0, 1 - (100 - box.t - box.b) / 16)));
           stage.gap = Math.max(0, 0.5 - (box.t + box.b) / 200);
         };
         gsap.set(".aperture [data-w]", { opacity: 0.16 });
         const tl = gsap.timeline({
           defaults: { ease: "none" },
-          onUpdate: paint,
+          onUpdate() {
+            stage.hero = this.progress();
+            paint();
+          },
           scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true },
         });
         const v = (k: "t" | "r" | "b" | "l") => () => start()[k];
@@ -43,6 +50,8 @@ export default function Hero({ s }: { s: SiteSettings }) {
           .to(box, { line: 1, duration: 0.12 }, 0.04)
           .to(".wm-l", { xPercent: -130, opacity: 0, duration: 0.17, ease: "power2.in" }, 0)
           .to(".wm-r", { xPercent: 130, opacity: 0, duration: 0.17, ease: "power2.in" }, 0)
+          .to(".hero-man", { scale: 1.22, yPercent: 4, duration: 0.19, ease: "power1.in" }, 0)
+          .to(".hero-man", { opacity: 0, duration: 0.07 }, 0.13)
           .to(".hero-foot", { yPercent: 40, opacity: 0, duration: 0.09 }, 0)
           .to(box, { t: 0, b: 0, duration: 0.15, ease: "power3.inOut" }, 0.18)
           .fromTo(".aperture-in", { opacity: 0 }, { opacity: 1, duration: 0.03 }, 0.19)
@@ -63,13 +72,18 @@ export default function Hero({ s }: { s: SiteSettings }) {
   );
 
   return (
-    <section ref={root} id="top" data-scene="hero" className="hero">
+    <section ref={root} id="top" data-scene="hero" className={isCutout(s.about.imageUrl) ? "hero has-man" : "hero"}>
       <div className="pin">
+        {isCutout(s.about.imageUrl) && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <div className="hero-man"><img src={s.about.imageUrl} alt="" fetchPriority="high" data-tilt="" /></div>
+        )}
         <h1 className="wm" style={vars} aria-label={`${s.brand} — ${s.ownerName}, ${s.role}`}>
           <span className="wm-l" aria-hidden="true"><i>{left}</i></span>
           {right && <span className="wm-bar" aria-hidden="true" />}
           {right && <span className="wm-r" aria-hidden="true"><i>{right}</i></span>}
         </h1>
+        <Wordmark3D hero={root} />
         <div className="hero-foot">
           <p className="statement">{s.hero.statementLine1}<br />{s.hero.statementLine2}</p>
           <p className="hero-sub">{s.hero.subtitle}</p>

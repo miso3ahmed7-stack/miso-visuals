@@ -44,6 +44,9 @@ export function safeFileName(name: string, type: string) {
   return `${base || "file"}.${ALLOWED_UPLOAD_TYPES[type]}`;
 }
 
+/** Transparent formats are treated as a cut-out that can stand in the light. */
+export const isCutout = (url: string) => /\.(png|webp)(\?|$)/i.test(url);
+
 /** Both halves uploaded as real files, so they can play in sync behind one divider. */
 export const hasSplit = (c: { beforeVideoUrl: string; afterVideoUrl: string }) =>
   parseVideo(c.beforeVideoUrl)?.kind === "file" && parseVideo(c.afterVideoUrl)?.kind === "file";

@@ -102,3 +102,6 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
     services: raw.services ?? d.services, process: raw.process ?? d.process,
   };
 }
+
+/** Stills from the finished edits (public/frames), shown in the 3D ring. Interleaved so neighbours differ. */
+export const FRAMES = ["01", "11", "04", "12", "05", "13", "02", "14", "06", "10", "03", "09", "07", "08"].map((n) => `/frames/${n}.webp`);

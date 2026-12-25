@@ -40,7 +40,7 @@ export default function Process({ steps }: { steps: Listed[] }) {
     <section ref={root} id="process" data-scene="timeline" className="process" style={{ "--steps": steps.length } as CSSProperties} aria-labelledby="process-title">
       <div className="pin">
         <h2 id="process-title">From idea to final cut</h2>
-        <div className="reel">
+        <div className="reel" data-tilt="">
           <ol className="track">
             {steps.map((s, i) => (
               <li key={s.id} className="clip">
