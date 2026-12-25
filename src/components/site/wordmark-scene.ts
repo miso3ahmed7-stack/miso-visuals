@@ -21,7 +21,7 @@ function shapes(d: string) {
 }
 
 /** A dark studio with a few strip lights: this is what the metal reflects. */
-function studio() {
+export function studio() {
   const s = new Scene();
   const strip = (color: string, power: number, x: number, y: number, z: number, w: number, h: number) => {
     const m = new Mesh(new BoxGeometry(w, h, 0.1), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power) }));

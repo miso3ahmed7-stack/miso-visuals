@@ -6,6 +6,7 @@ import { FRAMES } from "@/lib/defaults";
 import { hasSplit, whatsappUrl } from "@/lib/media";
 import CutTo from "@/components/site/CutTo";
 import EditMark from "@/components/site/EditMark";
+import Guide from "@/components/site/Guide";
 import Hero from "@/components/site/Hero";
 import MotionToggle from "@/components/site/MotionToggle";
 import Nav from "@/components/site/Nav";
@@ -67,6 +68,7 @@ export default async function Page() {
       <SmoothScroll />
       <EditMark />
       <CutTo />
+      <Guide />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     </div>
   );

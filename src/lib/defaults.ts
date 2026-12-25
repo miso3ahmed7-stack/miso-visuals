@@ -72,12 +72,13 @@ export const emptyComparison = (): Comparison => ({
 /** Finished edits with their raw cuts, served from public/videos/<slug>-{before,after}.{mp4,jpg}. */
 const EDITS = [
   { slug: "muscle-guide", title: "Muscle guide", description: "Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide." },
+  { slug: "coach", title: "Coach explainer", category: "Talking head", description: "One locked-off take at a table. Glowing Arabic captions, animated charts and full-screen motion graphics carry the argument." },
   { slug: "full-body", title: "Full body workout", description: "Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps." },
   { slug: "biceps", title: "Biceps workout", description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade." },
-].map(({ slug, ...e }) => ({ slug, text: e, before: `/videos/${slug}-before`, after: `/videos/${slug}-after` }));
+].map(({ slug, category = "Fitness reel", ...e }) => ({ slug, category, text: e, before: `/videos/${slug}-before`, after: `/videos/${slug}-after` }));
 
 export const DEFAULT_PROJECTS: Project[] = EDITS.map((e, i) => ({
-  ...emptyProject(), ...e.text, id: `prj-${e.slug}`, category: "Fitness reel", videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
+  ...emptyProject(), ...e.text, id: `prj-${e.slug}`, category: e.category, videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
   featured: i === 0, order: i, createdAt: AT, updatedAt: AT,
 }));
 export const DEFAULT_COMPARISONS: Comparison[] = [
@@ -106,4 +107,4 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
 }
 
 /** Stills from the finished edits (public/frames), shown in the 3D ring. Interleaved so neighbours differ. */
-export const FRAMES = ["01", "15", "11", "04", "17", "12", "05", "19", "13", "02", "16", "14", "06", "18", "10", "03", "20", "07", "21", "09"].map((n) => `/frames/${n}.webp`);
+export const FRAMES = ["15", "22", "01", "24", "11", "17", "04", "25", "19", "12", "26", "05", "16", "28", "13", "18", "23", "02", "20", "27", "14", "21", "06", "10"].map((n) => `/frames/${n}.webp`);

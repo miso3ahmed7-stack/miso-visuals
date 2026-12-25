@@ -25,6 +25,7 @@ Both need `ADMIN_SESSION_SECRET` (32+ characters). With neither, the dashboard i
 - `src/app/(site)/site.css`: colours, glow and layout.
 - `src/components/site/wordmark-scene.ts`: the metal 3D wordmark. `glyphs.json` holds the letter outlines (Anybody, width 110, weight 900). Brands with other characters fall back to plain text.
 - `src/components/site/EditMark.tsx`: the playhead that follows the mouse or finger.
+- `src/components/site/Guide.tsx`: the ball that shows visitors around. Its stops and lines are in `plan()`; `guide-scene.ts` draws it.
 - `public/frames/`: stills in the 3D ring, listed in `FRAMES` (`src/lib/defaults.ts`).
 - `src/lib/store/`: the content backends.
 
