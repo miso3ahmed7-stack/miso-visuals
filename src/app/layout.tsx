@@ -4,7 +4,7 @@ import { siteUrl } from "@/lib/config";
 import "./globals.css";
 
 const display = Anybody({ subsets: ["latin"], axes: ["wdth"], variable: "--f-display" });
-const body = Instrument_Sans({ subsets: ["latin"], variable: "--f-body" });
+const body = Instrument_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--f-body" });
 
 export const metadata: Metadata = { metadataBase: new URL(siteUrl()) };
 export const viewport: Viewport = { themeColor: "#010302", colorScheme: "dark" };

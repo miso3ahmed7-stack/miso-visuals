@@ -1,12 +1,16 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
+import { parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
 const LEAD = 0.9;
 
-/** The camera flies down the beam; every project is a frame hanging in it. */
+/**
+ * The camera flies down the beam; every project is a frame hanging in it.
+ * Uploaded videos play silently inside their frame as it arrives. Opening one plays it with sound.
+ */
 export default function Work({ projects, instagramUrl }: { projects: Project[]; instagramUrl: string }) {
   const root = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,7 +25,13 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         const head = el.querySelector<HTMLElement>(".work-head")!;
         const planes = [...el.querySelectorAll<HTMLElement>(".plane")];
         const caps = [...el.querySelectorAll<HTMLElement>(".work-cap")];
-        const place = (p: number) => {
+        const clips = planes.map((pl) => pl.querySelector("video"));
+        const run = (i: number, on: boolean) => {
+          const v = clips[i];
+          if (!v || on === !v.paused) return;
+          if (on) { v.muted = true; v.play().catch(() => {}); } else v.pause();
+        };
+        const place = (p: number, live = false) => {
           const cur = -1 - 0.25 + p * (total + 0.25 + 0.35);
           const h = cur + 1;
           head.style.transform = `translate3d(0,0,${h * 900}px)`;
@@ -39,13 +49,15 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
             pl.style.visibility = o <= 0.01 ? "hidden" : "visible";
             pl.style.zIndex = String(100 - i);
             pl.dataset.front = String(Math.abs(d) < 0.45);
+            if (clips[i] && live && d < 1.6 && clips[i].preload === "none") clips[i].preload = "auto";
+            run(i, live && Math.abs(d) < 0.8);
             const c = clamp(1.5 - Math.abs(d) * 3.6);
             caps[i].style.opacity = String(c);
             caps[i].style.transform = `translate3d(0,${d * 70}px,0)`;
           });
         };
-        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onUpdate: (s) => place(s.progress), onRefresh: (s) => place(s.progress) });
-        place(st.progress);
+        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onUpdate: (s) => place(s.progress, s.isActive), onRefresh: (s) => place(s.progress, s.isActive), onToggle: (s) => place(s.progress, s.isActive) });
+        place(st.progress, st.isActive);
         // Tabbing to a frame flies the camera to it.
         const focus = (e: FocusEvent) => {
           const i = planes.indexOf((e.target as HTMLElement).closest(".plane") as HTMLElement);
@@ -55,6 +67,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         el.addEventListener("focusin", focus);
         return () => {
           el.removeEventListener("focusin", focus);
+          clips.forEach((_, i) => run(i, false));
           st.kill();
           [head, ...planes, ...caps].forEach((n) => n.removeAttribute("style"));
         };
@@ -75,14 +88,11 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
         <div className="work-head">
           <h2 id="work-title">Selected work</h2>
         </div>
-        {projects.map((p, i) => (
+        {projects.map((p) => (
           <article key={p.id} className="plane" aria-label={p.title}>
             <button type="button" className="frame" onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
-              {p.coverUrl || p.posterUrl
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" />
-                : <span className="slate" aria-hidden="true"><b>{i + 1}</b></span>}
-              {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>}
+              <Cover p={p} />
+              {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>{parseVideo(p.videoUrl)?.kind === "file" ? "Play with sound" : "Play"}</span>}
             </button>
           </article>
         ))}
@@ -110,4 +120,13 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
       </dialog>
     </section>
   );
+}
+
+function Cover({ p }: { p: Project }) {
+  const v = parseVideo(p.videoUrl);
+  const still = p.coverUrl || p.posterUrl;
+  if (v?.kind === "file") return <video src={v.src} poster={still || undefined} muted loop playsInline preload={still ? "none" : "metadata"} tabIndex={-1} aria-hidden="true" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (still) return <img src={still} alt="" loading="lazy" />;
+  return <span className="slate" aria-hidden="true" />;
 }

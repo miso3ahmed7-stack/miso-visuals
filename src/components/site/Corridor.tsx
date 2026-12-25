@@ -12,8 +12,8 @@ const rect = (k: number) => ({ x0: VP.x - 800 * k, x1: VP.x + 800 * k, y0: VP.y 
 export default function Corridor({ graded, className }: { graded?: boolean; className?: string }) {
   const id = useId().replace(/[^\w-]/g, "");
   const c = graded
-    ? { bg: "#010302", wall: "#04170d", wall2: "#020c07", floor: "#032314", ceil: "#010805", rib: "#1fff7a", door: "#eafff3", man: "#000" }
-    : { bg: "#7d817c", wall: "#8b8f89", wall2: "#7f837e", floor: "#959992", ceil: "#747873", rib: "#a3a7a0", door: "#c3c6bf", man: "#5b5f5a" };
+    ? { bg: "#010302", wall: "#04170d", wall2: "#020c07", floor: "#032314", ceil: "#010805", rib: "#1fff7a", door: "#eafff3" }
+    : { bg: "#7d817c", wall: "#8b8f89", wall2: "#7f837e", floor: "#959992", ceil: "#747873", rib: "#a3a7a0", door: "#c3c6bf" };
   const d = rect(0.135);
   return (
     <svg className={className} viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -52,13 +52,6 @@ export default function Corridor({ graded, className }: { graded?: boolean; clas
       })}
       <rect x={d.x0} y={d.y0} width={d.x1 - d.x0} height={d.y1 - d.y0} fill={c.door} />
       {graded && <path d={`M${d.x0} ${d.y1}H${d.x1}L1180 900H420Z`} fill={`url(#${id}f)`} />}
-      {/* The figure, walking toward the camera, and the shadow it throws at us */}
-      <path d="M776 590H824L905 900H695Z" fill={graded ? "#010302" : "#777b76"} opacity={graded ? 0.82 : 0.5} />
-      <g fill={c.man}>
-        <ellipse cx="800" cy="418" rx="16" ry="20" />
-        <path d="M792 430h16v14c17 3 27 9 30 24l9 62-10 3-6-24 3 47h-68l3-47-6 24-10-3 9-62c3-15 13-21 30-24Z" />
-        <path d="M775 552h23l-3 42h-16ZM802 552h23l-4 42h-16Z" />
-      </g>
     </svg>
   );
 }

@@ -17,8 +17,8 @@ export function TheCut() {
         gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: true } })
           .fromTo(el, { "--x": 100 }, { "--x": 0, duration: 0.72, ease: "sine.inOut" }, 0.12)
           .fromTo(".cut-cam", { scale: 1 }, { scale: 1.55, duration: 1, ease: "power1.in" }, 0)
-          .fromTo(".word-a", { xPercent: 4 }, { xPercent: -10, duration: 1 }, 0)
-          .fromTo(".word-b", { xPercent: 10 }, { xPercent: -4, duration: 1 }, 0);
+          .fromTo(".word-a", { x: "5vw" }, { x: 0, duration: 0.6 }, 0)
+          .fromTo(".word-b", { x: "-5vw" }, { x: 0, duration: 0.6 }, 0.1);
         ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onToggle: (s) => void (stage.covered = s.isActive) });
         return () => void (stage.covered = false);
       });
