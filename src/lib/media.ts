@@ -43,3 +43,7 @@ export function safeFileName(name: string, type: string) {
   const base = name.replace(/\.[^.]*$/, "").normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 60);
   return `${base || "file"}.${ALLOWED_UPLOAD_TYPES[type]}`;
 }
+
+/** Both halves uploaded as real files, so they can play in sync behind one divider. */
+export const hasSplit = (c: { beforeVideoUrl: string; afterVideoUrl: string }) =>
+  parseVideo(c.beforeVideoUrl)?.kind === "file" && parseVideo(c.afterVideoUrl)?.kind === "file";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Atmosphere from "@/components/site/Atmosphere";
 import { TheCut, Viewer } from "@/components/site/Compare";
+import { hasSplit } from "@/lib/media";
 import Hero from "@/components/site/Hero";
 import Nav from "@/components/site/Nav";
 import Process from "@/components/site/Process";
@@ -42,7 +43,7 @@ export default async function Page() {
       <main>
         <Hero s={s} />
         <Work projects={ordered} instagramUrl={s.contact.instagramUrl} />
-        {comparisons.length > 0 && <><TheCut /><Viewer items={comparisons} /></>}
+        {comparisons.length > 0 && <><TheCut item={comparisons.find(hasSplit)} /><Viewer items={comparisons} /></>}
         <Process steps={s.process} />
         <Services s={s} />
         <About s={s} />

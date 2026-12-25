@@ -118,9 +118,6 @@
 .word { position: absolute; bottom: 9vh; font-size: clamp(3.2rem, 11.5vw, 13rem) !important; line-height: 0.8 !important; white-space: nowrap; }
 .word-a { left: var(--gut); color: #262a26; }
 .word-b { right: var(--gut); color: #f2fff7; }
-.log { position: absolute; top: 96px; font-weight: 600; }
-.side-a .log { left: var(--gut); color: #2c302c; }
-.side-b .log { right: var(--gut); color: var(--neon); text-shadow: 0 0 16px rgb(31 255 122 / 0.8); }
 .blade { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 1%); width: 3px; margin-left: -1.5px; background: #e9fff2; box-shadow: var(--halo); pointer-events: none; }
 .note { position: absolute; left: var(--gut); bottom: 20px; font-size: 0.875rem; color: #fff; text-shadow: 0 0 8px #000, 0 0 3px #000; }
 .viewer { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 7vw, 120px); align-items: center; padding: 18vh var(--gut) 14vh; max-width: 1400px; margin: auto; }
@@ -140,6 +137,14 @@
 .monitor-foot { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
 .monitor-foot p { font-size: 0.875rem; line-height: 1.4; color: var(--mute); max-width: 30ch; }
 .monitor-foot .btn { flex: none; }
+
+/* Real footage: the film stands full height, its own blurred frame lights the room around it. */
+.real .cut-cam img { inset: -8%; width: 116%; height: 116%; filter: blur(38px) grayscale(1) brightness(0.34); }
+.real .side-b .cut-cam img { filter: blur(38px) grayscale(1) brightness(0.4); }
+.real .side-b .cut-cam::after { content: ""; position: absolute; inset: 0; background: radial-gradient(80% 90% at 50% 100%, rgb(23 217 104 / 0.6), rgb(2 48 23 / 0.72) 60%, rgb(1 14 7 / 0.85)); }
+.side .cut-film { inset: 0 auto auto 50%; width: auto; max-width: none; height: 100%; aspect-ratio: 478/850; transform: translateX(-50%); }
+.real .word { bottom: auto; top: 50%; margin-top: -0.4em; font-size: clamp(3.2rem, 9.2vw, 11rem) !important; }
+.real .word-a { color: #e3e6e0; }
 
 /* Process */
 .process { height: calc(var(--steps) * 85vh + 100vh); }
@@ -209,6 +214,8 @@
   .work-caps { bottom: 24px; }
   .thecut { height: 300vh; }
   .word { bottom: 11vh; }
+  .side .cut-film { width: 100%; object-fit: cover; }
+  .real .word { top: auto; bottom: 7vh; font-size: 16vw !important; text-shadow: 0 0 24px rgb(0 0 0 / 0.75); }
   .viewer { grid-template-columns: minmax(0, 1fr); padding: 12vh var(--gut); }
   .monitor-wrap { justify-self: center; }
   .monitor { height: min(72svh, 145vw); margin: auto; }

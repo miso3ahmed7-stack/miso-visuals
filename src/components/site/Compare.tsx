@@ -1,46 +1,98 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { parseInstagram, parseVideo } from "@/lib/media";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { hasSplit, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
 import { gsap, MOTION_OK, reducedMotion, ScrollTrigger, stage, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
 
-/** Part one: the grade sweeps across the whole screen as you scroll. */
-export function TheCut() {
+/** Plays the raw and the finished video as one: only while on screen, and locked to the same frame. */
+function usePair(box: RefObject<HTMLElement | null>, on: boolean, from = 0) {
+  const a = useRef<HTMLVideoElement>(null);
+  const b = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!on || !box.current) return;
+    const still = reducedMotion();
+    if (from) for (const v of [a.current, b.current]) if (v && !v.currentTime) v.currentTime = from;
+    let raf = 0;
+    const lock = () => {
+      raf = requestAnimationFrame(lock);
+      const x = a.current, y = b.current;
+      if (!x || !y || y.paused) return;
+      const d = y.currentTime - x.currentTime;
+      if (Math.abs(d) > 0.4) {
+        if (!x.seeking) x.currentTime = y.currentTime;
+      } else x.playbackRate = Math.abs(d) < 0.015 ? 1 : 1 + Math.max(-0.3, Math.min(0.3, d * 2));
+    };
+    const io = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(raf);
+      for (const v of [a.current, b.current]) {
+        if (!v) continue;
+        if (!e.isIntersecting) v.pause();
+        else if (!still) v.play().catch(() => {});
+      }
+      if (e.isIntersecting) lock();
+    }, { threshold: 0.15 });
+    io.observe(box.current);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [box, on, from]);
+  return { a, b };
+}
+
+/** Part one: the edit sweeps across the whole screen as you scroll. */
+export function TheCut({ item }: { item?: Comparison }) {
   const root = useRef<HTMLElement>(null);
+  // Start where the graphics are, so the difference reads at first sight.
+  const { a, b } = usePair(root, !!item, 16);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const el = root.current!;
-        gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: true } })
-          .fromTo(el, { "--x": 100 }, { "--x": 0, duration: 0.72, ease: "sine.inOut" }, 0.12)
-          .fromTo(".cut-cam", { scale: 1 }, { scale: 1.55, duration: 1, ease: "power1.in" }, 0)
-          .fromTo(".word-a", { x: "5vw" }, { x: 0, duration: 0.6 }, 0)
-          .fromTo(".word-b", { x: "-5vw" }, { x: 0, duration: 0.6 }, 0.1);
+        // The blade crosses the footage slowly and the empty margins quickly.
+        const edge = (side: "left" | "right") => () => {
+          const f = el.querySelector(".cut-film")?.getBoundingClientRect();
+          return f ? Math.min(100, Math.max(0, (f[side] / innerWidth) * 100)) : side === "left" ? 25 : 75;
+        };
+        gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true } })
+          .fromTo(el, { "--x": 100 }, { "--x": edge("right"), duration: 0.12 }, 0.12)
+          .to(el, { "--x": edge("left"), duration: 0.5 })
+          .to(el, { "--x": 0, duration: 0.12 })
+          .fromTo(".cut-cam", { scale: 1.02 }, { scale: 1.3, duration: 1 }, 0)
+          .fromTo(".word-a", { y: "6vh" }, { y: 0, duration: 0.3 }, 0)
+          .fromTo(".word-b", { y: "6vh" }, { y: 0, duration: 0.4 }, 0.25);
         ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onToggle: (s) => void (stage.covered = s.isActive) });
         return () => void (stage.covered = false);
       });
     },
     { scope: root },
   );
+  const side = (graded: boolean) => {
+    const poster = item && (graded ? item.afterPosterUrl : item.beforePosterUrl);
+    return (
+      <div className={`side ${graded ? "side-b" : "side-a"}`} aria-hidden="true">
+        {item ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {poster && <div className="cut-cam"><img src={poster} alt="" loading="lazy" /></div>}
+            <video ref={graded ? b : a} className="cut-film" src={graded ? item.afterVideoUrl : item.beforeVideoUrl} poster={poster || undefined} muted loop playsInline preload="none" />
+          </>
+        ) : <div className="cut-cam"><Corridor graded={graded} /></div>}
+        <p className={`word ${graded ? "word-b" : "word-a"}`}>{graded ? "After" : "Before"}</p>
+      </div>
+    );
+  };
   return (
-    <section ref={root} id="before-after" data-scene="cut" className="thecut" aria-labelledby="ba-title" style={{ "--x": 50 } as CSSProperties}>
+    <section ref={root} id="before-after" data-scene="cut" className={item ? "thecut real" : "thecut"} aria-labelledby="ba-title" style={{ "--x": 50 } as CSSProperties}>
       <div className="pin">
-        <h2 id="ba-title" className="sr">Before and after</h2>
-        <div className="side side-a" aria-hidden="true">
-          <div className="cut-cam"><Corridor /></div>
-          <p className="word word-a">Before</p>
-          <p className="log">Flat log footage</p>
-        </div>
-        <div className="side side-b" aria-hidden="true">
-          <div className="cut-cam"><Corridor graded /></div>
-          <p className="word word-b">After</p>
-          <p className="log">Cut, graded, lit</p>
-        </div>
+        <h2 id="ba-title" className="sr">Before and after{item && `: ${item.title}`}</h2>
+        {side(false)}
+        {side(true)}
         <span className="blade" aria-hidden="true" />
-        <p className="note">Illustrated frame. The real reels are next.</p>
+        {!item && <p className="note">Illustrated frame. The real reels are next.</p>}
       </div>
     </section>
   );
@@ -73,12 +125,11 @@ export function Viewer({ items }: { items: Comparison[] }) {
 
 function Monitor({ item }: { item: Comparison }) {
   const root = useRef<HTMLDivElement>(null);
-  const a = useRef<HTMLVideoElement>(null);
-  const b = useRef<HTMLVideoElement>(null);
   const [x, setX] = useState(50);
   const [playing, setPlaying] = useState(false);
-  const va = parseVideo(item.beforeVideoUrl), vb = parseVideo(item.afterVideoUrl);
-  const dual = va?.kind === "file" && vb?.kind === "file";
+  const [sound, setSound] = useState(false);
+  const dual = hasSplit(item);
+  const { a, b } = usePair(root, dual);
   const stills = !!(item.beforePosterUrl && item.afterPosterUrl);
   const illustrated = !dual && !stills;
 
@@ -99,27 +150,18 @@ function Monitor({ item }: { item: Comparison }) {
     };
   }, []);
 
-  const toggle = async () => {
-    if (!dual) return setPlaying(true);
-    if (playing) {
-      a.current?.pause();
-      b.current?.pause();
-      return setPlaying(false);
-    }
-    try {
-      await Promise.all([a.current?.play(), b.current?.play()]);
-      setPlaying(true);
-    } catch {
-      setPlaying(false);
-    }
-  };
-  const sync = () => {
-    if (a.current && b.current && Math.abs(a.current.currentTime - b.current.currentTime) > 0.12) a.current.currentTime = b.current.currentTime;
+  const toggleSound = () => {
+    const y = b.current;
+    if (!y) return;
+    y.muted = sound;
+    if (sound && reducedMotion()) [a.current, y].forEach((v) => v?.pause());
+    if (!sound) [a.current, y].forEach((v) => v?.play().catch(() => {}));
+    setSound(!sound);
   };
   const embed = playing && !dual;
   const layer = (graded: boolean) => {
-    const v = graded ? vb : va, poster = graded ? item.afterPosterUrl : item.beforePosterUrl;
-    if (dual) return <video ref={graded ? b : a} src={v!.src} poster={poster || undefined} loop playsInline muted={!graded} preload="metadata" onTimeUpdate={graded ? sync : undefined} />;
+    const poster = graded ? item.afterPosterUrl : item.beforePosterUrl;
+    if (dual) return <video ref={graded ? b : a} src={graded ? item.afterVideoUrl : item.beforeVideoUrl} poster={poster || undefined} loop playsInline muted preload="none" />;
     // eslint-disable-next-line @next/next/no-img-element
     if (stills) return <img src={poster} alt="" loading="lazy" />;
     return <Corridor graded={graded} />;
@@ -143,10 +185,11 @@ function Monitor({ item }: { item: Comparison }) {
       </div>
       <div className="monitor-foot">
         {(dual || playable(item)) && (
-          <button type="button" className="btn btn-lit" onClick={() => (embed ? setPlaying(false) : void toggle())}>
-            {embed ? "Back to the split" : dual && playing ? "Pause" : dual ? "Play both" : "Play the reel"}
+          <button type="button" className="btn btn-lit" onClick={() => (dual ? toggleSound() : setPlaying(!playing))}>
+            {dual ? (sound ? "Sound off" : "Play with sound") : embed ? "Back to the split" : "Play the reel"}
           </button>
         )}
+        {dual && <p>Drag the line across the video.</p>}
         {illustrated && !embed && <p>Drag the line. This frame is an illustration; play the reel for the real cut.</p>}
       </div>
     </div>

@@ -68,15 +68,27 @@ export const emptyComparison = (): Comparison => ({
   beforeVideoUrl: "", afterVideoUrl: "", beforePosterUrl: "", afterPosterUrl: "", published: true, order: 0, createdAt: "", updatedAt: "",
 });
 
-export const DEFAULT_PROJECTS: Project[] = REELS.map((instagramUrl, i) => ({
-  ...emptyProject(), id: `prj-seed-${i + 1}`, title: `Reel 0${i + 1}`, description: "A short-form edit published on @miso_visuals.",
-  category: "Before & After", instagramUrl, featured: i === 0, order: i, createdAt: AT, updatedAt: AT,
-}));
-export const DEFAULT_COMPARISONS: Comparison[] = REELS.map((instagramUrl, i) => ({
-  ...emptyComparison(), id: `cmp-seed-${i + 1}`, title: `Before & After — 0${i + 1}`,
-  description: "Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.",
-  instagramUrl, order: i, createdAt: AT, updatedAt: AT,
-}));
+const BICEPS = {
+  title: "Biceps workout",
+  description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade.",
+  videoUrl: "/videos/biceps-after.mp4",
+};
+
+export const DEFAULT_PROJECTS: Project[] = [
+  { ...emptyProject(), ...BICEPS, id: "prj-biceps", category: "Fitness reel", posterUrl: "/videos/biceps-after.jpg", featured: true, createdAt: AT, updatedAt: AT },
+];
+export const DEFAULT_COMPARISONS: Comparison[] = [
+  {
+    ...emptyComparison(), ...BICEPS, id: "cmp-biceps", posterUrl: "/videos/biceps-after.jpg", createdAt: AT, updatedAt: AT,
+    beforeVideoUrl: "/videos/biceps-before.mp4", afterVideoUrl: "/videos/biceps-after.mp4",
+    beforePosterUrl: "/videos/biceps-before.jpg", afterPosterUrl: "/videos/biceps-after.jpg",
+  },
+  ...REELS.map((instagramUrl, i) => ({
+    ...emptyComparison(), id: `cmp-seed-${i + 1}`, title: `Reel 0${i + 1}`,
+    description: "Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.",
+    instagramUrl, order: i + 1, createdAt: AT, updatedAt: AT,
+  })),
+];
 
 /** Fill anything missing in stored settings from the defaults, so older saves keep working. */
 export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): SiteSettings {
