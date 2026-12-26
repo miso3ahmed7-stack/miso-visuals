@@ -2,16 +2,16 @@
 import { useRef } from "react";
 import { gsap, MOTION_OK, useGSAP } from "./motion";
 
-/** A line of type whose words swing up from the floor in 3D when it arrives. */
+/** A line of type whose words rise out of a mask when it arrives. The one text reveal used across the site. */
 export default function Flip({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        gsap.from(ref.current!.querySelectorAll(".flip-w"), {
-          rotateX: -100, yPercent: 70, z: -160, opacity: 0, duration: 1.1, stagger: 0.07, ease: "back.out(1.5)",
-          scrollTrigger: { trigger: ref.current, start: "top 92%", toggleActions: "play none none reverse" },
+        gsap.from(ref.current!.querySelectorAll(".flip-w > i"), {
+          yPercent: 112, duration: 1.15, stagger: 0.055, ease: "expo.out",
+          scrollTrigger: { trigger: ref.current, start: "top 90%", once: true },
         });
       });
     },
@@ -19,7 +19,7 @@ export default function Flip({ text }: { text: string }) {
   );
   return (
     <span ref={ref} className="flip">
-      {text.split(/(\s+)/).map((w, i) => (/^\s*$/.test(w) ? w : <span key={i} className="flip-w">{w}</span>))}
+      {text.split(/(\s+)/).map((w, i) => (/^\s*$/.test(w) ? w : <span key={i} className="flip-w"><i>{w}</i></span>))}
     </span>
   );
 }

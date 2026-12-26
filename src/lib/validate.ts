@@ -94,6 +94,7 @@ export function parseSettings(raw: unknown): SiteSettings {
   const hero = obj("hero");
   const intro = obj("intro");
   const about = obj("about");
+  const team = obj("team");
   const contact = obj("contact");
   const footer = obj("footer");
   const seo = obj("seo");
@@ -120,6 +121,13 @@ export function parseSettings(raw: unknown): SiteSettings {
       title: str(s.title, 80),
       description: str(s.description, 400),
     })).filter((s) => s.title),
+    team: {
+      line1: str(team.line1, 60),
+      line2: str(team.line2, 60),
+      text: str(team.text, 400),
+      roles: list(team.roles, (s, i) => ({ id: str(s.id, 60) || `r-${Date.now()}-${i}`, title: str(s.title, 60), description: str(s.description, 400) }), 5).filter((s) => s.title),
+      stats: list(team.stats, (s, i) => ({ id: str(s.id, 60) || `s-${Date.now()}-${i}`, value: Math.min(9_999_999, Math.max(0, Math.round(Number(s.value) || 0))), label: str(s.label, 40) }), 4).filter((s) => s.label && s.value),
+    },
     process: list(r.process, (s, i) => ({
       id: str(s.id, 60) || `p-${Date.now()}-${i}`,
       title: str(s.title, 60),

@@ -10,12 +10,15 @@ export type Comparison = {
   published: boolean; order: number; createdAt: string; updatedAt: string;
 };
 export type Listed = { id: string; title: string; description: string };
+/** A headline number, shown with a plus: "103+ Clients". */
+export type Stat = { id: string; value: number; label: string };
 export type SiteSettings = {
   brand: string; ownerName: string; role: string;
   hero: { eyebrow: string; statementLine1: string; statementLine2: string; subtitle: string };
   intro: { label: string; text: string };
   about: { heading: string; paragraphs: string[]; imageUrl: string; imageAlt: string };
   services: Listed[];
+  team: { line1: string; line2: string; text: string; roles: Listed[]; stats: Stat[] };
   process: Listed[];
   contact: {
     headlineLine1: string; headlineLine2: string; instagramHandle: string; instagramUrl: string;

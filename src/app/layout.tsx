@@ -7,7 +7,7 @@ const display = Anybody({ subsets: ["latin"], axes: ["wdth"], variable: "--f-dis
 const body = Instrument_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--f-body" });
 
 export const metadata: Metadata = { metadataBase: new URL(siteUrl()) };
-export const viewport: Viewport = { themeColor: "#010302", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#060807", colorScheme: "dark" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

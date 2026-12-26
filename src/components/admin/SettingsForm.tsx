@@ -15,7 +15,7 @@ export default function SettingsForm({ initial }: { initial: SiteSettings }) {
 
   // Typed shallow setters for nested groups.
   const set = <K extends keyof SiteSettings>(k: K, v: SiteSettings[K]) => setS((p) => ({ ...p, [k]: v }));
-  const setIn = <K extends "hero" | "intro" | "about" | "contact" | "footer" | "seo">(k: K, field: keyof SiteSettings[K], v: string) =>
+  const setIn = <K extends "hero" | "intro" | "team" | "about" | "contact" | "footer" | "seo">(k: K, field: keyof SiteSettings[K], v: string) =>
     setS((p) => ({ ...p, [k]: { ...p[k], [field]: v } }));
 
   return (
@@ -104,6 +104,21 @@ export default function SettingsForm({ initial }: { initial: SiteSettings }) {
           onChange={(items) => set("services", items)}
           prefix="svc"
         />
+        <Card title="Team">
+          <Field label="Headline, line 1" htmlFor="t1"><TextInput id="t1" value={s.team.line1} onChange={(e) => setIn("team", "line1", e.target.value)} /></Field>
+          <Field label="Headline, line 2" htmlFor="t2"><TextInput id="t2" value={s.team.line2} onChange={(e) => setIn("team", "line2", e.target.value)} /></Field>
+          <Field label="Text" htmlFor="tt"><TextArea id="tt" rows={2} value={s.team.text} onChange={(e) => setIn("team", "text", e.target.value)} /></Field>
+          {s.team.stats.map((x, i) => {
+            const edit = (patch: Partial<typeof x>) => set("team", { ...s.team, stats: s.team.stats.map((y, j) => (j === i ? { ...y, ...patch } : y)) });
+            return (
+              <div key={x.id} className="grid gap-5 sm:grid-cols-2">
+                <Field label={`Number ${i + 1}`} htmlFor={`sv${i}`} hint="Shown with a plus sign. Set to 0 to hide it."><TextInput id={`sv${i}`} inputMode="numeric" value={String(x.value)} onChange={(e) => edit({ value: Number(e.target.value.replace(/\D/g, "")) })} /></Field>
+                <Field label="Label" htmlFor={`sl${i}`}><TextInput id={`sl${i}`} value={x.label} onChange={(e) => edit({ label: e.target.value })} /></Field>
+              </div>
+            );
+          })}
+        </Card>
+        <ListEditor title="Team disciplines" items={s.team.roles} onChange={(roles) => set("team", { ...s.team, roles })} prefix="r" max={5} />
         <ListEditor title="Creative process" items={s.process} onChange={(items) => set("process", items)} prefix="p" max={8} />
 
         <Card title="Contact">

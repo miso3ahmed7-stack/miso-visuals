@@ -52,5 +52,8 @@ export const hasSplit = (c: { beforeVideoUrl: string; afterVideoUrl: string }) =
   parseVideo(c.beforeVideoUrl)?.kind === "file" && parseVideo(c.afterVideoUrl)?.kind === "file";
 
 /** Opens a WhatsApp chat with the owner, with the first message already typed. */
-export const whatsappUrl = (c: { phoneIntl: string; whatsappText: string }) =>
-  `https://wa.me/${c.phoneIntl.replace(/\D/g, "")}${c.whatsappText ? `?text=${encodeURIComponent(c.whatsappText)}` : ""}`;
+export const whatsappUrl = (c: { phoneIntl: string; whatsappText: string }, text = c.whatsappText) =>
+  `https://wa.me/${c.phoneIntl.replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+
+/** Built-in videos ship with a short, silent, light copy for anything that plays by itself. Uploads play as they are. */
+export const lightCopy = (src: string) => src.replace(/^(\/videos\/[\w-]+)\.mp4$/, "$1-s.mp4");

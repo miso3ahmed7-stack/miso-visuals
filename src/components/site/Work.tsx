@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FRAMES } from "@/lib/defaults";
-import { parseVideo } from "@/lib/media";
+import { lightCopy, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { clamp, gsap, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
@@ -13,7 +13,7 @@ const HEAD = 0.75;
  * The camera flies down the beam; every project is a frame hanging in it.
  * Uploaded videos play silently inside their frame as it arrives. Opening one plays it with sound.
  */
-export default function Work({ projects, instagramUrl }: { projects: Project[]; instagramUrl: string }) {
+export default function Work({ projects }: { projects: Project[] }) {
   const root = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<Project | null>(null);
@@ -67,7 +67,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
           }
           head.style.transform = `translate3d(0,0,${h > 0 ? h * 1500 : h * 260}px)`;
           head.style.setProperty("--o", String(clamp(1 - (h - 0.2) * 2.2)));
-          head.style.setProperty("--spin", `${h * -150}deg`);
+          head.style.setProperty("--spin", `${h * -95}deg`);
           head.style.visibility = h > 0.75 ? "hidden" : "visible";
           planes.forEach((pl, i) => {
             const d = i - cur;
@@ -118,6 +118,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
     dialog.current?.showModal();
     scroller.lenis?.stop();
   };
+  reels.show = (i) => show(projects[i]);
   return (
     <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + HEAD + 0.35 } as CSSProperties} aria-labelledby="work-title">
       <div className="pin">
@@ -125,14 +126,14 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
           <div className="ring" aria-hidden="true" style={{ "--n": FRAMES.length } as CSSProperties}>
             <div className="ring-spin">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {FRAMES.map((f, i) => <img key={f} src={f} alt="" fetchPriority="low" decoding="async" style={{ "--i": i } as CSSProperties} />)}
+              {FRAMES.map((f, i) => <img key={f} src={f} alt="" loading="lazy" decoding="async" style={{ "--i": i } as CSSProperties} />)}
             </div>
           </div>
           <h2 id="work-title">Selected work</h2>
         </div>
         {projects.map((p) => (
           <article key={p.id} className="plane" aria-label={p.title}>
-            <button type="button" className="frame" data-tilt="" onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
+            <button type="button" className="frame" data-tilt="" data-say={playable(p) ? "Play" : undefined} onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
               <Cover p={p} />
               {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>{parseVideo(p.videoUrl)?.kind === "file" ? "Play with sound" : "Play"}</span>}
             </button>
@@ -151,7 +152,6 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
           ))}
         </div>
       </div>
-      <p className="work-more"><a className="btn" href={instagramUrl} target="_blank" rel="noopener noreferrer">More on Instagram</a></p>
       <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => { setOpen(null); scroller.lenis?.start(); }} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} data-lenis-prevent>
         {open && (
           <div className="screening-in">
@@ -172,7 +172,7 @@ export default function Work({ projects, instagramUrl }: { projects: Project[]; 
 function Cover({ p }: { p: Project }) {
   const v = parseVideo(p.videoUrl);
   const still = p.coverUrl || p.posterUrl;
-  if (v?.kind === "file") return <video src={v.src} poster={still || undefined} muted loop playsInline preload={still ? "none" : "metadata"} tabIndex={-1} aria-hidden="true" />;
+  if (v?.kind === "file") return <video src={lightCopy(v.src)} poster={still || undefined} muted loop playsInline preload={still ? "none" : "metadata"} tabIndex={-1} aria-hidden="true" />;
   // eslint-disable-next-line @next/next/no-img-element
   if (still) return <img src={still} alt="" loading="lazy" />;
   return <span className="slate" aria-hidden="true" />;

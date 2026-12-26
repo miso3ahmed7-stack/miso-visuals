@@ -23,9 +23,12 @@ Both need `ADMIN_SESSION_SECRET` (32+ characters). With neither, the dashboard i
 - `src/components/site/Atmosphere.tsx`: the light. `SCENES` sets its position per section.
 - `src/components/site/Hero.tsx`, `Work.tsx`, `Compare.tsx`, `Process.tsx`: the scroll scenes.
 - `src/app/(site)/site.css`: colours, glow and layout.
-- `src/components/site/wordmark-scene.ts`: the metal 3D wordmark. `glyphs.json` holds the letter outlines (Anybody, width 110, weight 900). Brands with other characters fall back to plain text.
+- `src/components/site/Kinetic.tsx`: the living wordmark. Letters share one line edge to edge through the font's width axis; the underscore takes up the slack.
+- `src/components/site/Team.tsx` + `handoff.ts`: the bright team section. The film is drawn on a canvas from scroll, using a raw frame, its separated graphics and the finished frame in `public/handoff`.
+- `src/components/site/Index.tsx` + `bend.ts`: the project list and its hover preview.
+- `public/reel`: the first-screen showreel (still + video, wide and tall). `public/videos/*-s.mp4`: 12-second silent copies used wherever a built-in video plays by itself.
 - `src/components/site/EditMark.tsx`: the playhead that follows the mouse or finger.
-- `src/components/site/Guide.tsx`: the little director who shows visitors around. Its stops and lines are in `plan()`; `guide-scene.ts` draws it.
+- `src/components/site/Guide.tsx`: the robot that presents the videos. Its stops and lines are in `plan()`; `guide-scene.ts` draws it.
 - `public/frames/`: stills in the 3D ring, listed in `FRAMES` (`src/lib/defaults.ts`).
 - `src/lib/store/`: the content backends.
 

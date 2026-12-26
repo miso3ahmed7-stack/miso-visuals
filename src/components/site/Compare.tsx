@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { hasSplit, parseInstagram } from "@/lib/media";
+import { hasSplit, lightCopy, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
 import Flip from "./Flip";
@@ -77,7 +77,7 @@ export function TheCut({ item }: { item?: Comparison }) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {poster && <div className="cut-cam"><img src={poster} alt="" loading="lazy" /></div>}
-            <video ref={graded ? b : a} className="cut-film" src={graded ? item.afterVideoUrl : item.beforeVideoUrl} poster={poster || undefined} muted loop playsInline preload="none" />
+            <video ref={graded ? b : a} className="cut-film" src={lightCopy(graded ? item.afterVideoUrl : item.beforeVideoUrl)} poster={poster || undefined} muted loop playsInline preload="none" />
           </>
         ) : <div className="cut-cam"><Corridor graded={graded} /></div>}
         <p className={`word ${graded ? "word-b" : "word-a"}`}>{graded ? "After" : "Before"}</p>

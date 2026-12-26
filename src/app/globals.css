@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #010302;
+  --color-ink: #060807;
   --color-coal: #06120c;
   --color-graphite: #0c1f15;
   --color-line: #17382a;
@@ -14,8 +14,8 @@
 
 body {
   margin: 0;
-  background: #010302;
-  color: #e6fff0;
+  background: #060807;
+  color: #eef3ef;
   font-family: var(--f-body), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }

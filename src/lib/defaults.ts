@@ -8,18 +8,18 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     eyebrow: "Portfolio — Edit / Motion / Story",
     statementLine1: "BEYOND THE FRAME.",
     statementLine2: "BEYOND THE ORDINARY.",
-    subtitle: "High-end video editing and motion design for creators and brands who want their story to be felt, not just watched.",
+    subtitle: "Video editing, motion design and VFX for brands and creators. One team, from the first idea to the final export.",
   },
   intro: {
     label: "The Cut",
-    text: "I don't just cut clips. I shape *rhythm, tension and emotion* — frame by frame — until an idea becomes a *visual experience* people remember.",
+    text: "We don't just cut clips. We shape *rhythm, tension and emotion*, frame by frame, until an idea becomes a *visual experience* people remember.",
   },
   about: {
-    heading: "A visual storyteller working where *the edit meets motion.*",
+    heading: "Visual storytellers working where *the edit meets motion.*",
     paragraphs: [
-      "I'm Ahmed Khamis — a video editor and motion designer working under the name MISO_VISUALS.",
-      "My work starts long before the timeline. I look for the idea worth telling, then build the pacing, the sound, the typography and the movement around it. Every cut has a reason. Every transition carries the story forward.",
-      "Raw footage is a starting point, not a limit. My job is to take what's there and turn it into something deliberate, cinematic and unmistakably yours.",
+      "MISO_VISUALS is a creative production team led by Ahmed Khamis, video editor and motion designer.",
+      "Our work starts long before the timeline. We look for the idea worth telling, then build the pacing, the sound, the typography and the movement around it. Every cut has a reason. Every transition carries the story forward.",
+      "Raw footage is a starting point, not a limit. Our job is to take what's there and turn it into something deliberate, cinematic and unmistakably yours.",
     ],
     imageUrl: "/ahmed-khamis.webp",
     imageAlt: "Portrait of Ahmed Khamis",
@@ -27,17 +27,33 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   services: [
     { id: "svc-editing", title: "High-End Video Editing", description: "Story-first editing with precise pacing, sound design and colour that holds attention from the first frame." },
     { id: "svc-motion", title: "Advanced Motion Graphics", description: "Kinetic typography, graphic systems and animated details that give every piece its own visual language." },
-    { id: "svc-reels", title: "Creative Reel Concepts", description: "Ideas built for short-form — hooks, structure and rhythm designed around how people actually watch." },
+    { id: "svc-reels", title: "Creative Reel Concepts", description: "Ideas built for short-form: hooks, structure and rhythm designed around how people actually watch." },
     { id: "svc-story", title: "Visual Storytelling", description: "Turning raw material into a narrative with a beginning, a build and a payoff." },
     { id: "svc-social", title: "Premium Social Media Content", description: "Consistent, elevated content for feeds and stories that looks crafted, not churned out." },
-    { id: "svc-direction", title: "Cinematic Visual Direction", description: "Look, tone and visual direction that unify a project — from the first concept to the final export." },
+    { id: "svc-direction", title: "Cinematic Visual Direction", description: "Look, tone and visual direction that unify a project, from the first concept to the final export." },
   ],
+  team: {
+    line1: "BUILT BY CREATIVES.",
+    line2: "DELIVERED AS A TEAM.",
+    text: "Every project passes through five desks. You talk to one person; specialists plan it, cut it, design it and check it.",
+    roles: [
+      { id: "r-direction", title: "Creative Direction", description: "Sets the look, the message and the references before a timeline is opened." },
+      { id: "r-editing", title: "Editing", description: "Selects, trims and times the footage until the story holds attention." },
+      { id: "r-motion", title: "Motion Design", description: "Builds the titles, graphics and charts, and moves them with the cut." },
+      { id: "r-vfx", title: "VFX", description: "Separates, composites and grades every layer into one image." },
+      { id: "r-quality", title: "Quality Control", description: "Checks colour, sound, captions and format before anything is delivered." },
+    ],
+    stats: [
+      { id: "s-clients", value: 103, label: "Clients" },
+      { id: "s-projects", value: 1342, label: "Projects delivered" },
+    ],
+  },
   process: [
     { id: "p-idea", title: "Idea", description: "Every project begins with a single question: what should the viewer feel?" },
-    { id: "p-concept", title: "Concept", description: "The idea becomes a structure — references, pacing, tone and the shape of the story." },
+    { id: "p-concept", title: "Concept", description: "The idea becomes a structure: references, pacing, tone and the shape of the story." },
     { id: "p-edit", title: "Editing", description: "Footage is selected, cut and timed. Rhythm is found. Sound locks the emotion in place." },
     { id: "p-motion", title: "Motion", description: "Typography, graphics and transitions are designed to move with the edit, never against it." },
-    { id: "p-final", title: "Final Visual Experience", description: "Colour, polish and delivery — a finished piece built to be watched more than once." },
+    { id: "p-final", title: "Final Visual Experience", description: "Colour, polish and delivery. A finished piece built to be watched more than once." },
   ],
   contact: {
     headlineLine1: "HAVE A PROJECT IN MIND?",
@@ -46,13 +62,13 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     instagramUrl: "https://www.instagram.com/miso_visuals/",
     phone: "01286669302",
     phoneIntl: "+201286669302",
-    whatsappText: "Hi Ahmed, I saw your website and I'd like to talk about a project.",
-    note: "Message me on WhatsApp or Instagram to talk about your next project.",
+    whatsappText: "Hi MISO_VISUALS, I saw your website and I'd like to talk about a project.",
+    note: "Tell us what you are making. Your brief opens in WhatsApp, ready to send.",
   },
-  footer: { tagline: "BEYOND THE FRAME. BEYOND THE ORDINARY.", note: "Video editing & motion design." },
+  footer: { tagline: "BEYOND THE FRAME. BEYOND THE ORDINARY.", note: "Video editing, motion design and VFX." },
   seo: {
-    title: "MISO_VISUALS — Ahmed Khamis · Video Editor & Motion Designer",
-    description: "Portfolio of Ahmed Khamis (MISO_VISUALS) — high-end video editing, advanced motion graphics, creative reel concepts and cinematic visual direction.",
+    title: "MISO_VISUALS | Video Editing, Motion Design & VFX",
+    description: "MISO_VISUALS is a creative production team led by Ahmed Khamis. High-end video editing, motion graphics, VFX and creative direction for brands and creators.",
     ogImageUrl: "",
   },
 };
@@ -71,8 +87,8 @@ export const emptyComparison = (): Comparison => ({
 
 /** Finished edits with their raw cuts, served from public/videos/<slug>-{before,after}.{mp4,jpg}. */
 const EDITS = [
-  { slug: "muscle-guide", title: "Muscle guide", description: "Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide." },
   { slug: "coach", title: "Coach explainer", category: "Talking head", description: "One locked-off take at a table. Glowing Arabic captions, animated charts and full-screen motion graphics carry the argument." },
+  { slug: "muscle-guide", title: "Muscle guide", description: "Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide." },
   { slug: "full-body", title: "Full body workout", description: "Eight exercises, one minute. Raw takes turned into a guided session with glowing titles, set counts and muscle maps." },
   { slug: "biceps", title: "Biceps workout", description: "Raw gym takes turned into a guided workout reel, with animated titles, anatomy callouts and a new grade." },
 ].map(({ slug, category = "Fitness reel", ...e }) => ({ slug, category, text: e, before: `/videos/${slug}-before`, after: `/videos/${slug}-after` }));
@@ -82,7 +98,8 @@ export const DEFAULT_PROJECTS: Project[] = EDITS.map((e, i) => ({
   featured: i === 0, order: i, createdAt: AT, updatedAt: AT,
 }));
 export const DEFAULT_COMPARISONS: Comparison[] = [
-  ...EDITS.map((e, i) => ({
+  // The muscle guide has the widest gap between raw and finished, so it leads the sweep.
+  ...[EDITS[1], EDITS[0], ...EDITS.slice(2)].map((e, i) => ({
     ...emptyComparison(), ...e.text, id: `cmp-${e.slug}`, videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
     beforeVideoUrl: `${e.before}.mp4`, afterVideoUrl: `${e.after}.mp4`, beforePosterUrl: `${e.before}.jpg`, afterPosterUrl: `${e.after}.jpg`,
     order: i, createdAt: AT, updatedAt: AT,
@@ -100,7 +117,7 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
   if (!raw) return d;
   return {
     ...d, ...raw,
-    hero: { ...d.hero, ...raw.hero }, intro: { ...d.intro, ...raw.intro }, about: { ...d.about, ...raw.about },
+    hero: { ...d.hero, ...raw.hero }, intro: { ...d.intro, ...raw.intro }, team: { ...d.team, ...raw.team }, about: { ...d.about, ...raw.about },
     contact: { ...d.contact, ...raw.contact }, footer: { ...d.footer, ...raw.footer }, seo: { ...d.seo, ...raw.seo },
     services: raw.services ?? d.services, process: raw.process ?? d.process,
   };

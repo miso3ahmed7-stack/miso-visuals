@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { gsap, reducedMotion, scroller, ScrollTrigger } from "./motion";
 
-/** In-page links cut to their scene like an edit: shutters close, the name flashes up, they open on the new shot. */
+/** In-page links travel behind one curtain: it rises with the name of the section, and lifts off the new scene. */
 export default function CutTo() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -17,13 +17,11 @@ export default function CutTo() {
       if (!to) return;
       e.preventDefault();
       if (tl?.isActive()) return;
-      name.textContent = a.textContent;
+      name.textContent = to.dataset.name ?? a.textContent;
       tl = gsap
         .timeline({ onStart: () => void (el.dataset.on = "true"), onComplete: () => { delete el.dataset.on; } })
-        .fromTo(".cut-t", { yPercent: -101 }, { yPercent: 0, duration: 0.42, ease: "power4.inOut" }, 0)
-        .fromTo(".cut-d", { yPercent: 101 }, { yPercent: 0, duration: 0.42, ease: "power4.inOut" }, 0)
-        .fromTo(".cut-line", { scaleX: 0, opacity: 1 }, { scaleX: 1, duration: 0.4, ease: "power3.out" }, 0.3)
-        .fromTo(name, { opacity: 0, rotateX: -90, scale: 0.8 }, { opacity: 1, rotateX: 0, scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 0.34)
+        .fromTo(".cut-sheet", { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.55, ease: "expo.inOut" }, 0)
+        .fromTo(name, { yPercent: 110 }, { yPercent: 0, duration: 0.55, ease: "expo.out" }, 0.3)
         .add(() => {
           const y = to.getBoundingClientRect().top + scrollY;
           if (scroller.lenis) scroller.lenis.scrollTo(y, { immediate: true, force: true });
@@ -32,11 +30,9 @@ export default function CutTo() {
           history.replaceState(null, "", a.hash);
           to.tabIndex = -1;
           to.focus({ preventScroll: true });
-        }, 0.5)
-        .to(name, { opacity: 0, scale: 1.5, duration: 0.25, ease: "power2.in" }, 0.86)
-        .to(".cut-line", { opacity: 0, duration: 0.2 }, 0.98)
-        .to(".cut-t", { yPercent: -101, duration: 0.6, ease: "power4.inOut" }, 0.95)
-        .to(".cut-d", { yPercent: 101, duration: 0.6, ease: "power4.inOut" }, 0.95);
+        }, 0.6)
+        .to(name, { yPercent: -110, duration: 0.4, ease: "expo.in" }, 0.72)
+        .to(".cut-sheet", { clipPath: "inset(0% 0% 100% 0%)", duration: 0.65, ease: "expo.inOut" }, 0.86);
     };
     document.addEventListener("click", click);
     return () => {
@@ -44,5 +40,5 @@ export default function CutTo() {
       tl?.kill();
     };
   }, []);
-  return <div ref={ref} className="cutto" aria-hidden="true"><i className="cut-t" /><i className="cut-d" /><i className="cut-line" /><b /></div>;
+  return <div ref={ref} className="cutto" aria-hidden="true"><div className="cut-sheet"><span><b /></span></div></div>;
 }

@@ -20,17 +20,10 @@ export const reducedMotion = () => typeof document !== "undefined" && document.d
 export const MOTION_OK = reducedMotion() ? "not all" : "all";
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-/** Values the scroll choreography hands to the light (Atmosphere) every frame. */
+/** Shared between the scenes and the light behind them. */
 export const stage = {
-  /** Strength of the horizontal flare, 0–1. */
-  line: 0,
-  /** Half-height of the opening the flare wraps around, in viewport heights. */
-  gap: 0,
   /** True while an opaque section fills the screen, so the GPU can rest. */
   covered: false,
-  velocity: 0,
-  /** Progress through the hero, 0–1. */
-  hero: 0,
 };
 
 /** The run of videos, shared by the tunnel that shows them and the guide that walks visitors through them. */
@@ -43,7 +36,9 @@ export const reels = {
   open: -1,
   /** 0–1 through the open video. */
   played: 0,
+  /** Bring a video to the front of the tunnel / open it in the player. */
   go: (() => {}) as (i: number) => void,
+  show: (() => {}) as (i: number) => void,
 };
 
 export const scroller: { lenis: Lenis | null } = { lenis: null };

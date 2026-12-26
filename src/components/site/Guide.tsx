@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Actor, Pose } from "./guide-scene";
-import { clamp, gsap, reducedMotion, reels, scrollTo, stage } from "./motion";
+import { clamp, gsap, reducedMotion, reels, scrollTo } from "./motion";
 
 const HIDE = "mv:guide-off";
-const NEXT: [string, string][] = [["top", "Intro"], ["work", "Work"], ["before-after", "Before & After"], ["process", "Process"], ["services", "Services"], ["about", "About"], ["contact", "Contact"]];
+const NEXT: [string, string][] = [["top", "Intro"], ["work", "Work"], ["index", "All projects"], ["before-after", "Before & After"], ["services", "Services"], ["team", "Team"], ["process", "Process"], ["about", "About"], ["contact", "Contact"]];
 
 type Act = { label: string; run: () => void };
 /** Where the guide should be right now: the point it stands at (its centre), its size, pose, what it looks at and says. */
@@ -17,7 +17,7 @@ type Stop = {
 /**
  * The robot director who shows visitors around. It hauls each video towards the visitor and, when they
  * scroll back, turns round and shoves it away again; presents every video and offers the next one; pushes
- * the before/after blade and the playhead in whichever direction the page moves; sits on Ahmed's shoulder.
+ * the before/after blade and the playhead in whichever direction the page moves. It stays off the other sections.
  * Pressing it takes the visitor to whatever comes next.
  */
 export default function Guide() {
@@ -38,12 +38,18 @@ export default function Guide() {
     const text = talk.querySelector("p")!;
     const $ = (s: string) => document.querySelector<HTMLElement>(s);
     const box = (s: string) => $(s)?.getBoundingClientRect();
-    const blocks = [".hero", ".work", ".ribbons", ".thecut", ".viewer", ".process", ".services", ".stand", ".about", ".about-below", ".contact"]
+    const blocks = [".hero", ".work", ".index", ".thecut", ".viewer", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
       .map((s) => [s, $(s)] as const).filter((b): b is readonly [string, HTMLElement] => !!b[1]);
     const spots = NEXT.map(([id]) => document.getElementById(id));
     const frames = [...document.querySelectorAll<HTMLElement>(".plane .frame")];
     let actor: Actor | undefined, dead = false;
-    void import("./guide-scene").then((m) => { if (!dead && canvas.current) actor = m.makeActor(canvas.current); }).catch(() => {}); // without WebGL a glowing dot stands in
+    // It works on the work: it is fetched when the first video is near, and stays out of the way elsewhere.
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      void import("./guide-scene").then((m) => { if (!dead && canvas.current) actor = m.makeActor(canvas.current); }).catch(() => {});
+    }, { rootMargin: "120% 0px" });
+    ["#work", "#index", "#before-after", ".viewer", "#process"].forEach((q) => { const n = $(q); if (n) io.observe(n); });
 
     let W = innerWidth, H = innerHeight, R = 75, small = W < 861;
     const measure = () => { W = innerWidth; H = innerHeight; small = W < 861; R = body.offsetWidth / 2; };
@@ -52,20 +58,6 @@ export default function Guide() {
     const edge = () => W - R * (small ? 0.62 : 1.15);
     /** Centre height for feet standing on a given line. */
     const on = (floor: number, s = 1) => floor - R * 0.86 * s;
-    /** Follow-the-bouncing-ball: stand on the word being lit. */
-    const word = (words: NodeListOf<HTMLElement>, i: number, key: string): Stop | null => {
-      const w = words[Math.min(words.length - 1, i)]?.getBoundingClientRect();
-      return w ? { x: w.left + w.width / 2, y: on(w.top + w.height * 0.16, 0.4), s: 0.4, key: `${key}${i}`, look: [0, 0.7], pose: "vibe" } : null;
-    };
-    const litWord = (sel: string, key: string) => {
-      const scope = $(sel);
-      if (!scope) return null;
-      const words = scope.querySelectorAll<HTMLElement>("[data-w]");
-      let i = -1;
-      words.forEach((w) => { if (parseFloat(w.style.opacity || "0") > 0.5) i++; });
-      return i < 0 || i >= words.length - 1 ? null : word(words, i, key);
-    };
-
     /** Pixels per body unit, and how far its spine is from what its palms rest on. */
     const unit = (k = 1) => (R * k) / 1.3, arm = (k = 1) => unit(k) * 0.6 * Math.sin(1.35);
     /** Page movement: signed px per second, and which way it has settled (0 when still). */
@@ -77,7 +69,7 @@ export default function Guide() {
       return now - show.at;
     };
 
-    const plan = (now: number): Stop => {
+    const plan = (now: number): Stop | null => {
       const v = Math.abs(page.v), n = reels.titles.length;
       if (reels.open >= 0 && !small) {
         // Beside the open player
@@ -86,25 +78,12 @@ export default function Guide() {
         if (title && (reels.played > 0.86 || (ms > 7000 && ms < 13000))) return { ...base, key: `open${reels.open}n`, pose: "point", dir: [0.5, 0.85], look: [0.5, -0.9], say: `Next: ${title}` };
         return ms < 3800 ? { ...base, key: `open${reels.open}`, pose: "point", dir: [-1, 0.25], look: [-0.9, -0.3] } : { ...base, key: `open${reels.open}v`, pose: "vibe", look: [-0.7, -0.2] };
       }
-      let at = ".hero", b = blocks[0][1].getBoundingClientRect();
+      let at = ".hero";
       for (const [name, node] of blocks) {
-        const r = node.getBoundingClientRect();
-        if (r.top > H * 0.55) break;
+        if (node.getBoundingClientRect().top > H * 0.55) break;
         at = name;
-        b = r;
       }
-      const p = clamp(-b.top / Math.max(1, b.height - H));
       switch (at) {
-        case ".hero": {
-          if (p < 0.03) return { x: edge(), y: H * (small ? 0.665 : 0.735), s: small ? 0.85 : 1, pose: "wave", key: "hello", say: small ? "Hi. Swipe up and follow me." : "Hi. Scroll and follow me.", look: [-0.5, 0.1] };
-          if (p < 0.31) return { x: W * (0.1 + 0.8 * clamp((p - 0.03) / 0.26)), y: on(H / 2), key: "line", ride: true, pose: "surf", yaw: page.facing * 0.9, look: [page.facing * 0.7, 0] };
-          if (p < 0.76) {
-            const words = b && document.querySelectorAll<HTMLElement>(".aperture [data-w]");
-            const w = word(words, Math.max(0, Math.floor((stage.hero - 0.32) / 0.012)), "cut");
-            if (w) return w;
-          }
-          return { x: W * 0.5, y: H * 0.78, key: "drop", look: [0, -0.6], pose: "vibe" };
-        }
         case ".work": {
           const cur = reels.cur, size = small ? 0.86 : 1;
           if (n && frames.length && cur > -0.5) {
@@ -124,14 +103,12 @@ export default function Guide() {
               ? { ...stand, key: `next${i}`, pose: "point", dir: [-0.35, -0.95], look: [-0.15, 0.55], say: `Next: ${next}`, act: { label: "Next video", run: () => reels.go(i + 1) } }
               : { ...stand, key: "next-last", pose: "point", dir: [-0.35, -0.95], look: [-0.15, 0.55], say: "That's all of them. Now see the raw takes.", act: { label: "Before & After", run: () => scrollTo("#before-after") } };
           }
-          return { x: small ? edge() : W * 0.86, y: H * (small ? 0.26 : 0.3), pose: "point", dir: [-0.9, -0.45], key: "ring", say: p < 0.4 ? "Real frames from real edits." : undefined, look: [-0.7, 0.5] };
+          return null;
         }
-        case ".ribbons": {
-          const left = reels.titles.map((_, i) => i).filter((i) => !reels.seen.has(i));
-          return {
-            x: W * clamp(0.9 - (H * 0.55 - b.top) / b.height * 0.9, 0.08, 0.92), y: b.top + b.height * 0.16, key: "ribbon", ride: true, pose: "run",
-            ...(left.length > 0 && { say: `You missed ${left.length === 1 ? reels.titles[left[0]] : `${left.length} videos`}.`, act: { label: "Take me back", run: () => reels.go(left[0]) } }),
-          };
+        case ".index": {
+          const left = reels.titles.map((_, i) => i).filter((i) => !reels.seen.has(i)), foot = box(".index-more")!;
+          if (small || !left.length || foot.top > H * 0.8) return null;
+          return { x: W - R * 1.3, y: on(foot.bottom, 0.85), s: 0.85, pose: "wave", key: "index", say: `${left.length === 1 ? reels.titles[left[0]] : `${left.length} videos`} still to see.`, act: { label: "Show me", run: () => reels.go(left[0]) }, look: [-0.4, 0] };
         }
         case ".thecut": {
           // Always behind the blade, pushing it the way the page moves. Scroll back and it hops over to push back.
@@ -140,7 +117,7 @@ export default function Guide() {
           return {
             x: at, y: on(H - 10), key: `blade${to}`, ride: true, leap: true, side: to > 0 ? "right" : "left", look: [-to * 0.9, on_ ? 0 : -0.2],
             ...(on_ ? { pose: "push" as const, yaw: -to * 1.35 } : { pose: "point" as const, dir: [-to, 0.2] as [number, number] }),
-            say: to > 0 ? "Raw take on the left, finished edit on the right." : "Rewinding. Pushing it back.",
+            say: to > 0 ? "Raw take on the left, finished edit on the right." : undefined,
           };
         }
         case ".viewer": {
@@ -157,36 +134,16 @@ export default function Guide() {
         case ".process": {
           // The playhead is its lever: forward plays the timeline, back rewinds it.
           const r = box(".reel")!, to = page.facing, k = 0.85;
-          return { x: W / 2 - to * arm(k), y: on(r.top + (small ? 0 : 6), k), s: k, pose: "push", yaw: to * 1.35, pace: Math.abs(page.slide), key: `play${to}`, say: to > 0 ? "This is how a piece gets made." : undefined, ride: true, leap: true, side: "right", lift: small ? 64 : 0, look: [to * 0.9, 0.1] };
+          return { x: W / 2 - to * arm(k), y: on(r.top + (small ? 0 : 6), k), s: k, pose: "push", yaw: to * 1.35, pace: Math.abs(page.slide), key: `play${to}`, ride: true, leap: true, side: "right", lift: small ? 64 : 0, look: [to * 0.9, 0.1] };
         }
-        case ".services": {
-          let best: DOMRect | null = null, top = -1, n = 0;
-          document.querySelectorAll<HTMLElement>(".svc").forEach((r, i) => {
-            const k = parseFloat(r.style.getPropertyValue("--k") || "0");
-            if (k > top) { top = k; best = r.getBoundingClientRect(); n = i; }
-          });
-          const r = best as DOMRect | null;
-          return { x: small ? edge() : W * 0.61, y: r && top > 0 ? clamp(r.top + r.height * (small ? 0.24 : 0.5), H * 0.16, H * 0.88) : H * 0.4, s: small ? 0.5 : 0.85, pose: "point", dir: small ? [-1, 0.1] : [-1, 0.1], key: `svc${n}`, look: [-0.9, 0] };
-        }
-        case ".stand": {
-          const m = box(".stand-man")!; // on the shoulder
-          return { x: m.left + m.width * 0.77, y: m.top + m.height * 0.29 + R * 0.1, s: 0.82, pose: "sit", key: "shoulder", say: "Meet Ahmed. He made all of this.", look: [-0.8, -0.35], side: "right", lift: small ? 130 : 150 };
-        }
-        case ".about": case ".about-below":
-          return litWord(".lead", "lead") ?? { x: edge(), y: H * 0.76, key: "read", look: [-0.7, -0.2] };
-        default: {
-          const card = box(".lines a")!;
-          if (card.top < H * 0.86) return { x: card.left + card.width * (small ? 0.84 : 0.82), y: on(card.top + 4, small ? 0.68 : 0.8), s: small ? 0.68 : 0.8, pose: "point", dir: [-0.45, -0.9], key: "end", say: "Send Ahmed a message here.", look: [-0.5, 0.8] };
-          return litWord(".contact h2", "call") ?? { x: edge(), y: H * 0.7, key: "wait", look: [-0.4, 0.6] };
-        }
+        default: return null;
       }
     };
 
     const seenAt = performance.now();
-    const enter = document.documentElement.dataset.seen ? 900 : 2300;
     const pos = { x: W * 0.8, y: -200, vx: 0, vy: 0, s: 1 };
     const hand = { x: 0, y: 0, t: -1e9 };
-    let key = "", hop = 1, high = 0, last = seenAt, quiet = 0, dir = "", push = 0, was = 0, act: Act | undefined, on_top = false, saidAt = 0;
+    let key = "", hop = 1, high = 0, last = seenAt, quiet = 0, dir = "", push = 0, was = 0, act: Act | undefined, on_top = false, saidAt = 0, gone = true;
     const said = new Set<string>();
     const press = talk.querySelector<HTMLButtonElement>(".guide-act")!;
     const speak = (stop: Stop, now: number, fresh: boolean) => {
@@ -210,8 +167,7 @@ export default function Guide() {
       const now = performance.now();
       const dt = Math.min(0.034, (now - last) / 1000);
       last = now;
-      if (document.hidden || now - seenAt < enter) return;
-      el.dataset.on = "true";
+      if (document.hidden) return;
       // The player is a modal dialog, so the guide has to join the top layer to stand beside it.
       const top = reels.open >= 0 && !small;
       if (top !== on_top && "popover" in el) {
@@ -224,9 +180,12 @@ export default function Guide() {
       const track = box(".track")?.left ?? 0;
       page.slide += ((track - page.track) / Math.max(dt, 0.008) - page.slide) * Math.min(1, dt * 14);
       page.track = track;
-      const stop = plan(now);
+      const stop = actor ? plan(now) : null;
+      el.dataset.on = String(!!stop);
+      if (!stop) { talk.dataset.on = "false"; key = ""; gone = true; return; }
       const tx = clamp(stop.x, R * 0.5, W - R * 0.5), ty = stop.y;
       speak(stop, now, stop.key !== key);
+      if (gone) { gone = false; Object.assign(pos, { x: tx, y: ty, vx: 0, vy: 0, s: stop.s ?? 1 }); hop = 0.35; high = 60; } // it arrives from above, where it is needed
       if (stop.key !== key) {
         const far = Math.hypot(tx - pos.x, ty - pos.y);
         if (key && (!stop.ride || stop.leap) && far > 14) { hop = 0; high = Math.min(170, 22 + far * 0.3); }
@@ -262,8 +221,6 @@ export default function Guide() {
       if (hop < 0.94) { pose = "jump"; yaw = clamp(pos.vx / 500, -0.8, 0.8); }
       else if (!stop.ride && moving) pose = "run";
       else if (pose === "run" && !moving) pose = "vibe";
-      else if (stop.key === "hello" && !talking) pose = "idle";
-      else if (stop.key === "end" && !talking) pose = "vibe";
       if (pose === "run") yaw = Math.sign(pos.vx) * 1.2;
       if (Math.abs(pace) < 12) pace = 0;
       push += (clamp(Math.abs(pace) / 420) - push) * Math.min(1, dt * 7);
@@ -295,6 +252,7 @@ export default function Guide() {
     addEventListener("pointermove", move, { passive: true });
     return () => {
       dead = true;
+      io.disconnect();
       gsap.ticker.remove(tick);
       removeEventListener("resize", measure);
       removeEventListener("pointermove", move);
