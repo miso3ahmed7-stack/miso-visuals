@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Actor, Pose } from "./guide-scene";
-import { clamp, gsap, reducedMotion, reels, scrollTo } from "./motion";
+import { clamp, gsap, reducedMotion, reels, scrollTo, whenIdle } from "./motion";
 
 const HIDE = "mv:guide-off";
 const NEXT: [string, string][] = [["top", "Intro"], ["work", "Work"], ["index", "All projects"], ["before-after", "Before & After"], ["services", "Services"], ["team", "Team"], ["process", "Process"], ["about", "About"], ["contact", "Contact"]];
@@ -47,7 +47,7 @@ export default function Guide() {
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      void import("./guide-scene").then((m) => { if (!dead && canvas.current) actor = m.makeActor(canvas.current); }).catch(() => {});
+      void import("./guide-scene").then((m) => whenIdle(() => { try { if (!dead && canvas.current) actor = m.makeActor(canvas.current); } catch {} })).catch(() => {});
     }, { rootMargin: "120% 0px" });
     ["#work", "#index", "#before-after", ".viewer", "#process"].forEach((q) => { const n = $(q); if (n) io.observe(n); });
 

@@ -18,6 +18,8 @@ if (typeof window !== "undefined") {
 export const reducedMotion = () => typeof document !== "undefined" && document.documentElement.dataset.motion === "off";
 /** Media query handed to gsap.matchMedia. */
 export const MOTION_OK = reducedMotion() ? "not all" : "all";
+/** Run heavy set-up in a gap between frames. */
+export const whenIdle = (fn: () => void) => { if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout: 1500 }); else setTimeout(fn, 60); };
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** Shared between the scenes and the light behind them. */

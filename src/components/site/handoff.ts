@@ -1,5 +1,10 @@
+import { DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, BoxGeometry, PlaneGeometry } from "three";
+import type { Space } from "./space";
+
 /**
- * One shot passing through five desks, drawn live from scroll: planned, cut, designed, composited, checked.
+ * One shot passing through five desks, driven by scroll: planned, cut, designed, composited, checked. Pictures live in
+ * 3D and arrive from the sides and from above; the marks an editor would draw on them are 2D, on the same pixels.
+ * At the end the camera flies into the finished frame.
  * The picture is real: a raw frame of the muscle guide, the graphics separated from the finished edit, and the finished frame.
  */
 const INK = "#0b110e", GREEN = "#00a651";
@@ -10,25 +15,58 @@ const back = (u: number) => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 type Box = { x: number; y: number; w: number; h: number };
-const NAMES = ["raw", "final", "layers", "matte", "1", "4", "2", "5"] as const;
 const LABELS = ["Colour", "Sound", "Captions", "Export"];
 /** Where each graphic sits in the finished frame, as fractions of it. */
 const TITLE = [0, 0, 1, 0.175], ARROWS = [[0, 0.42, 0.31, 0.17], [0.69, 0.42, 0.31, 0.17]], CARD = [0.68, 0.788, 0.3, 0.176];
 const ROWS = [[0, 0.697, 0.42, 0.053], [0, 0.751, 0.42, 0.06], [0, 0.812, 0.42, 0.051], [0, 0.866, 0.42, 0.055]];
 
-export type Film = { draw: (p: number, t: number) => void; resize: () => void };
+export type Film = { /** 0–5 are the desks, 5–6 the dive. */ draw: (p: number, t: number) => void; resize: () => void };
 
-export function makeFilm(canvas: HTMLCanvasElement): Film {
+export function makeFilm(canvas: HTMLCanvasElement, host: HTMLElement, space: Space): Film {
   const c = canvas.getContext("2d")!;
-  const img = Object.fromEntries(NAMES.map((n) => { const i = new Image(); i.src = `/handoff/${n}.webp`; return [n, i]; })) as Record<(typeof NAMES)[number], HTMLImageElement>;
+  const room = space.room(true), SHADE = "#0b110e", url = (n: string) => `/handoff/${n}.webp`;
+  const refs = ["1", "4", "2", "5"].map((n) => space.pic(room.world, space.picture(url(n)), SHADE));
+  const shot = new Group();
+  room.world.add(shot);
+  const raw = space.pic(shot, space.picture(url("raw")), SHADE), final = space.pic(shot, space.picture(url("final")), SHADE);
+  const glass = space.pic(shot, null, SHADE, "#f4f8f5"), ink = space.pic(shot, null, SHADE, "#171d1a");
+  const flat = (map: ReturnType<Space["picture"]>, uv?: number[]) => {
+    const g = new PlaneGeometry(1, 1);
+    if (uv) { const [x, y, a, b] = uv, q = g.attributes.uv; q.setXY(0, x, 1 - y); q.setXY(1, x + a, 1 - y); q.setXY(2, x, 1 - y - b); q.setXY(3, x + a, 1 - y - b); }
+    const m = new Mesh(g, new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide }));
+    m.visible = false;
+    shot.add(m);
+    return m;
+  };
+  const matte = flat(space.picture(url("matte"))), art = space.picture(url("layers"));
+  const title = flat(art, TITLE), arrows = ARROWS.map((q) => flat(art, q)), rows = ROWS.map((q) => flat(art, q)), card = flat(art, CARD);
+  /** Put a graphic at its own place in the frame, offset by fractions of the frame, at a depth, turned. */
+  const place = (m: Mesh, q: number[], f: Box, z: number, a: number, dx = 0, dy = 0, rx = 0, ry = 0, rz = 0, k = 1) => {
+    m.visible = a > 0.004;
+    m.position.set((q[0] + q[2] / 2 - 0.5 + dx) * f.w, (0.5 - q[1] - q[3] / 2 + dy) * f.h, z);
+    m.rotation.set(rx, ry, rz);
+    m.scale.set(q[2] * f.w * k, q[3] * f.h * k, 1);
+    (m.material as MeshBasicMaterial).opacity = clamp(a);
+  };
+  const cross = new MeshStandardMaterial({ color: "#1fff7a", emissive: "#1fff7a", emissiveIntensity: 0.8, transparent: true });
+  const marks = [[0.2, 0.2], [0.8, 0.24], [0.14, 0.55], [0.86, 0.6], [0.3, 0.9], [0.72, 0.92]].map(([x, y]) => {
+    const g = new Group();
+    g.add(new Mesh(new BoxGeometry(1, 0.1, 0.1), cross), new Mesh(new BoxGeometry(0.1, 1, 0.1), cross));
+    g.visible = false;
+    shot.add(g);
+    return { g, x, y };
+  });
+  const photo = new Image();
   const font = getComputedStyle(document.body).fontFamily;
-  let w = 0, h = 0, dpr = 1, scope: [number, number, number][] = [];
+  let w = 0, h = 0, ox = 0, oy = 0, dpr = 1, scope: [number, number, number][] = [];
   const resize = () => {
     dpr = Math.min(devicePixelRatio, 2);
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
+    ox = canvas.offsetLeft;
+    oy = canvas.offsetTop;
   };
   /** The luma waveform is read from the real finished frame. */
   const measure = () => {
@@ -36,27 +74,13 @@ export function makeFilm(canvas: HTMLCanvasElement): Film {
     s.width = 84;
     s.height = 46;
     const x = s.getContext("2d", { willReadFrequently: true })!;
-    x.drawImage(img.final, 0, 0, 84, 46);
+    x.drawImage(photo, 0, 0, 84, 46);
     const d = x.getImageData(0, 0, 84, 46).data;
     scope = Array.from({ length: 84 * 46 }, (_, i) => [(i % 84) / 84, (d[i * 4] * 0.21 + d[i * 4 + 1] * 0.72 + d[i * 4 + 2] * 0.07) / 255, Math.floor(i / 84) / 46]);
   };
-  if (img.final.complete && img.final.naturalWidth) measure(); else img.final.onload = measure;
+  photo.onload = measure;
+  photo.src = url("final");
 
-  const pic = (i: HTMLImageElement, b: Box, a = 1) => {
-    if (a <= 0.004 || !i.complete || !i.naturalWidth) return;
-    c.globalAlpha = a;
-    c.drawImage(i, b.x, b.y, b.w, b.h);
-    c.globalAlpha = 1;
-  };
-  /** Draw one piece of the graphics layer at its own place in the frame, moved or scaled. */
-  const part = (r: number[], b: Box, a: number, dx = 0, dy = 0, s = 1) => {
-    const i = img.layers;
-    if (a <= 0.004 || !i.complete || !i.naturalWidth) return;
-    const W = i.naturalWidth, H = i.naturalHeight, pw = r[2] * b.w, ph = r[3] * b.h;
-    c.globalAlpha = clamp(a);
-    c.drawImage(i, r[0] * W, r[1] * H, r[2] * W, r[3] * H, b.x + r[0] * b.w + dx + (pw * (1 - s)) / 2, b.y + r[1] * b.h + dy + (ph * (1 - s)) / 2, pw * s, ph * s);
-    c.globalAlpha = 1;
-  };
   const line = (x1: number, y1: number, x2: number, y2: number, k: number, color = INK, a = 1, lw = 1) => {
     if (k <= 0 || a <= 0) return;
     c.globalAlpha = a;
@@ -69,74 +93,72 @@ export function makeFilm(canvas: HTMLCanvasElement): Film {
     c.globalAlpha = 1;
   };
   const clip = (b: Box, fn: () => void) => { c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); fn(); c.restore(); };
-  const cover = (i: HTMLImageElement, b: Box, a = 1) => clip(b, () => { const s = Math.max(b.w / 9, b.h / 16); pic(i, { x: b.x + b.w / 2 - 4.5 * s, y: b.y + b.h / 2 - 8 * s, w: 9 * s, h: 16 * s }, a); });
-
-  const draw = (p: number, t: number) => {
+  const draw = (at: number, t: number) => {
+    space.attach(host);
+    const p = Math.min(at, 4.999), dive = clamp(at - 5), [W, H] = space.size(), D = space.depth();
+    const X = (x: number) => ox + x - W / 2, Y = (y: number) => H / 2 - oy - y;
     const S = (a: number, b: number, e = io) => e(clamp((p - a) / (b - a)));
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
     const small = w < 560, F = Math.min(h * (small ? 0.88 : 0.8), w * 0.82), hair = small ? 1 : 1.25;
-    const size = F * mix(mix(mix(mix(0.62, 0.5, S(0.86, 1.12)), 1, S(1.86, 2.14)), 0.8, S(2.95, 3.2)), 1, S(3.72, 4));
+    const size = F * mix(mix(mix(mix(0.62, 0.44, S(0.86, 1.12)), 1, S(1.86, 2.14)), 0.74, S(2.95, 3.2)), 1, S(3.72, 4));
     const aside = S(1.9, 2.14) - S(2.92, 3.15) + S(3.8, 4.06), shift = -w * (small ? 0.2 : 0.17) * aside;
     const f: Box = { w: (size * 9) / 16, h: size, x: w / 2 + shift - (size * 9) / 32, y: (h - size) / 2 };
     const right = f.x + f.w + w * (small ? 0.05 : 0.07), panel = Math.min(w - right - w * 0.03, F * 0.62);
 
     /* 1. Direction: references settle around the shot, connect, and the frame is planned. 2. Editing: they become the clips beside it. */
-    const cut = S(0.86, 1.12), gone = S(1.86, 2.1), cw = (F * 0.5 * 9) / 16;
+    const cut = S(0.86, 1.12), gone = S(1.86, 2.1), cw = (F * 0.44 * 9) / 16;
     if (gone < 1) {
       const trim = S(1.3, 1.46), close = S(1.48, 1.68), gap = mix(cw * 0.34, 5, close);
-      const spots = [[-0.37, -0.23], [0.36, -0.29], [0.38, 0.2], [-0.36, 0.27]];
-      const pics = [img[1], img[4], img[2], img[5]], order = [-2, 1, 2, -1], wide = [1.15, 0.72, 0.9, 1.05];
-      const half = wide.map((k) => cw * mix(1.3, k, trim));
-      pics.forEach((im, i) => {
-        const inn = S(0.02 + i * 0.07, 0.34 + i * 0.07, out), n = order[i];
-        const bh = F * 0.3, bw = (bh * 9) / 16, drift = Math.sin(t / 2400 + i * 1.7) * 5 * (1 - cut);
+      const spots = [[-0.35, -0.23], [0.34, -0.28], [0.34, 0.2], [-0.33, 0.27]];
+      const order = [-2, 1, 2, -1], wide = [1.15, 0.72, 0.9, 1.05];
+      const half = wide.map((k, i) => cw * mix(Math.abs(order[i]) === 1 ? 1.3 : k, k, trim));
+      refs.forEach((ref, i) => {
+        // One from each side and two from above; then they hang, tilted, around the shot; then they lie flat as clips.
+        const inn = S(-0.12 + i * 0.08, 0.36 + i * 0.08, out), n = order[i], off = 1 - inn, side = [-1, 0, 1, 0][i], from = [0, 1, 0, 1][i];
+        const bh = F * 0.32, sway = Math.sin(t / 2100 + i * 1.7) * (1 - cut);
         const near = half[n < 0 ? 3 : 1], sx = Math.sign(n) * (cw / 2 + gap + (Math.abs(n) === 1 ? near / 2 : near + gap + half[i] / 2));
-        const b: Box = { w: mix(bw, half[i], cut), h: mix(bh, F * 0.5, cut), x: 0, y: 0 };
-        b.x = mix(w * spots[i][0], sx, cut) + w / 2 - b.w / 2 + Math.sign(n) * gone * w * 0.7;
-        b.y = h / 2 + mix(h * spots[i][1] + drift, 0, cut) - b.h / 2;
-        const link = S(0.34, 0.6) * (1 - S(0.78, 0.9));
-        if (link > 0) line(b.x + b.w / 2, b.y + b.h / 2, w / 2, h / 2, link, INK, 0.28 * link, hair);
-        const open = b.h * (1 - inn);
-        clip({ ...b, y: b.y + open, h: b.h - open }, () => cover(im, b));
+        const x = mix(w * spots[i][0], sx, cut) + w / 2, y = h / 2 + mix(h * spots[i][1], 0, cut), high = mix(bh, F * 0.44, cut);
+        const z = mix([70, -140, 40, -60][i], 0, cut) * (F / 520) - gone * H * 1.3 - off * H * 0.4;
+        const px = X(x) + side * off * W * 0.8 + Math.sign(n) * gone * W * 0.42, py = Y(y) + from * off * H * 1.1 + sway * 6;
+        ref.set({
+          x: px, y: py, z, h: high, wide: mix(1, half[i] / cw, cut), glow: 0.34 * (1 - cut * 0.5),
+          ry: Math.sign(spots[i][0]) * -0.42 * (1 - cut) + side * off * -1.5 + sway * 0.05 - Math.sign(n) * gone * 1.1, rx: from * off * 1.5 + sway * 0.03, rz: off * (i % 2 ? 0.3 : -0.3),
+          a: clamp(inn * 6) * (1 - S(1.98, 2.1)),
+        });
+        const link = S(0.34, 0.6) * (1 - S(0.78, 0.9)), seen = D / (D - z);
+        if (link > 0) line(px * seen + W / 2 - ox, H / 2 - py * seen - oy, w / 2, h / 2, link, INK, 0.28 * link, hair);
       });
-    }
+    } else refs.forEach((ref) => ref.set({ x: 0, y: 0, h: 1, a: 0 }));
 
-    /* The shot itself */
-    const blown = S(3.05, 3.34) - S(3.66, 3.92), done = S(3.56, 3.92);
-    const layer = (i: number, fn: () => void) => {
-      c.save();
-      const cx = f.x + f.w / 2, cy = f.y + f.h / 2, d = (i - 1.5) * blown;
-      c.translate(cx + d * w * (small ? 0.19 : 0.2), cy + d * h * -0.03);
-      c.transform(1 - 0.42 * blown, -0.2 * blown, 0, 1, 0, 0);
-      c.translate(-cx, -cy);
-      fn();
-      if (blown > 0) { c.globalAlpha = blown * 0.75; c.strokeStyle = INK; c.lineWidth = hair; c.strokeRect(f.x, f.y, f.w, f.h); c.globalAlpha = 1; }
-      c.restore();
-    };
-    layer(0, () => {
-      pic(img.raw, f);
-      const track = S(3.12, 3.4) - S(3.62, 3.8);
-      if (track > 0) [[0.2, 0.2], [0.8, 0.24], [0.14, 0.55], [0.86, 0.6], [0.3, 0.9], [0.72, 0.92]].forEach(([x, y]) => {
-        const X = f.x + x * f.w, Y = f.y + y * f.h, r = 7 * track;
-        line(X - r, Y, X + r, Y, 1, "#1fff7a", track, 1.5);
-        line(X, Y - r, X, Y + r, 1, "#1fff7a", track, 1.5);
-      });
-    });
-    if (blown > 0) layer(1, () => { c.globalAlpha = blown * 0.55; c.fillStyle = "#fff"; c.fillRect(f.x, f.y, f.w, f.h); pic(img.matte, f, blown); });
-    if (p > 2.05) layer(2, () => {
-      if (blown > 0) { c.globalAlpha = blown * 0.94; c.fillStyle = "#171d1a"; c.fillRect(f.x, f.y, f.w, f.h); c.globalAlpha = 1; }
-      // The title drops in on the curve drawn beside it, leaving its last positions behind.
-      const u = clamp((p - 2.2) / 0.34), y = (k: number) => -(1 - back(k)) * f.h * 0.3;
-      if (u > 0 && u < 1) for (const g of [0.05, 0.1, 0.15]) if (u > g) part(TITLE, f, 0.16, 0, y(u - g));
-      part(TITLE, f, clamp(u * 5), 0, y(u));
-      ARROWS.forEach((r, i) => { const k = S(2.42 + i * 0.05, 2.66 + i * 0.05, out); if (k > 0) clip({ x: f.x + r[0] * f.w, y: f.y + (r[1] + r[3] * (1 - k)) * f.h, w: r[2] * f.w, h: r[3] * f.h * k }, () => part(r, f, 1)); });
-      ROWS.forEach((r, i) => { const k = S(2.46 + i * 0.05, 2.7 + i * 0.05, out); part(r, f, k, -(1 - k) * f.w * 0.3); });
-      const k = clamp((p - 2.62) / 0.2);
-      part(CARD, f, clamp(k * 4), 0, 0, k > 0 ? mix(0.4, 1, back(k)) : 0);
-    });
-    if (blown > 0) layer(3, () => pic(img.final, f, S(3.1, 3.3)));
-    pic(img.final, f, done);
+    /* The shot itself, and the layers it is made of */
+    const blown = S(3.05, 3.4) - S(3.62, 3.94), lean = S(2.04, 2.3) - S(2.88, 3.08);
+    const q = io(clamp(dive / 0.92)), gapz = f.w * 0.74 * blown, tall = f.h;
+    // The dive aims at the dark of the shirt, so entering the picture is also the way into the next dark room.
+    shot.position.set(mix(X(f.x + f.w / 2), 0, clamp(q * 1.6)), mix(Y(f.y + f.h / 2), -0.18 * tall, clamp(q * 1.6)), q * D * 0.982);
+    shot.rotation.set(0.1 * blown + 0.05 * lean, 0.82 * blown - 0.3 * lean + Math.sin(t / 1900) * 0.035 * (lean + blown), 0);
+    const u = clamp((p - 2.2) / 0.34), early = 1 - S(2.0, 2.05);
+    raw.set({ x: 0, y: 0, z: -1.5 * gapz, h: tall, a: p > 3.96 ? 0 : 1, glow: 0.4 });
+    const track = S(3.14, 3.42) - S(3.6, 3.74);
+    cross.opacity = track;
+    marks.forEach(({ g, x, y }) => { g.visible = track > 0.01; g.position.set((x - 0.5) * f.w, (0.5 - y) * tall, -1.5 * gapz + 6); g.scale.setScalar(f.w * 0.06 * (0.4 + 0.6 * track)); g.rotation.z = (1 - track) * 2; });
+    // Matte slides in from the side, the graphics' pane rises, the finished grade comes down from above.
+    const side = 1 - S(3.02, 3.3, out), drop = 1 - S(3.1, 3.42, out), open = blown > 0.001 && p < 3.94;
+    glass.set({ x: -side * W * 0.7, y: 0, z: -0.5 * gapz - 1, h: tall, a: open ? 0.66 * clamp(blown * 2) : 0, glow: 0.3 });
+    place(matte, [0, 0, 1, 1], f, -0.5 * gapz + 2, open ? clamp(blown * 2) : 0, (-side * W * 0.7) / f.w);
+    ink.set({ x: 0, y: -(1 - clamp(blown * 1.4)) * tall * 0.2, z: 0.5 * gapz, h: tall, a: open ? 0.93 * clamp(blown * 1.6 - 0.2) : 0, glow: 0.3 });
+    const float = mix(tall * 0.05, 0.5 * gapz + tall * 0.03, blown), keep = (1 - early) * (1 - S(3.86, 3.95));
+    const fall = back(u);
+    place(title, TITLE, f, float + (1 - fall) * tall * 0.9, clamp(u * 5) * keep, 0, (1 - fall) * 0.55, (1 - fall) * -1.1);
+    arrows.forEach((m, i) => { const k = S(2.4 + i * 0.05, 2.68 + i * 0.05, out), d = i ? 1 : -1; place(m, ARROWS[i], f, float + (1 - k) * tall * 0.4, clamp(k * 3) * keep, d * (1 - k) * 1.3, 0, 0, d * (1 - k) * -1.4); });
+    rows.forEach((m, i) => { const k = S(2.46 + i * 0.05, 2.74 + i * 0.05, out); place(m, ROWS[i], f, float * mix(0.7, 1, blown), k * keep, -(1 - k) * 0.7, 0, 0, (1 - k) * 1.3); });
+    const ck = clamp((p - 2.6) / 0.24);
+    place(card, CARD, f, float * mix(1.3, 1.02, blown) + (1 - ck) * tall * 0.3, clamp(ck * 4) * keep, 0, 0, 0, (1 - out(ck)) * Math.PI, 0, ck > 0 ? mix(0.4, 1, back(ck)) : 0.01);
+    final.set({ x: 0, y: open ? drop * H * 1.05 : 0, z: 1.5 * gapz + 3, h: tall, a: p > 3.1 ? 1 : 0, glow: 0.42, rx: open ? drop * -1.2 : 0 });
+    room.tools(t, at * 0.17, dive ** 1.6);
+    space.render(room, t);
+    host.style.setProperty("--dive", dive.toFixed(3));
+    if (dive > 0.01) return;
 
     /* Direction marks: thirds, focus circle, palette */
     const plan = 1 - S(0.8, 0.94);
@@ -162,7 +184,7 @@ export function makeFilm(canvas: HTMLCanvasElement): Film {
     /* Timeline: ruler, playhead, waveform */
     const tl = cut * (1 - gone);
     if (tl > 0.01) {
-      const top = h / 2 - F * 0.25, base = h / 2 + F * 0.25, L = w * 0.03, W = w * 0.94, head = L + W * clamp((p - 1.12) / 0.72);
+      const top = h / 2 - F * 0.22, base = h / 2 + F * 0.22, L = w * 0.03, W = w * 0.94, head = L + W * clamp((p - 1.12) / 0.72);
       for (let i = 0; i <= 60; i++) { const x = L + (W * i) / 60, k = i % 5 ? 6 : 13; line(x, top - 14, x, top - 14 - k, 1, INK, tl * (i % 5 ? 0.35 : 0.8), hair); }
       const n = Math.floor(W / 6);
       for (let i = 0; i < n; i++) {

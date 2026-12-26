@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { FRAMES } from "@/lib/defaults";
 import { lightCopy, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
-import { clamp, gsap, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
+import { clamp, gsap, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP, whenIdle } from "./motion";
 import Player, { playable } from "./Player";
+import type { Space } from "./space";
 
 /** How long the ring of frames holds the screen before the first project, in project-lengths. */
 const HEAD = 0.75;
@@ -67,7 +67,6 @@ export default function Work({ projects }: { projects: Project[] }) {
           }
           head.style.transform = `translate3d(0,0,${h > 0 ? h * 1500 : h * 260}px)`;
           head.style.setProperty("--o", String(clamp(1 - (h - 0.2) * 2.2)));
-          head.style.setProperty("--spin", `${h * -95}deg`);
           head.style.visibility = h > 0.75 ? "hidden" : "visible";
           planes.forEach((pl, i) => {
             const d = i - cur;
@@ -88,6 +87,38 @@ export default function Work({ projects }: { projects: Project[] }) {
             caps[i].style.transform = `translate3d(0,${d * 70}px,0)`;
           });
         };
+        // The room behind the films: prints fly in around the title, the camera passes through them, tools keep falling at the back.
+        const pin = el.querySelector<HTMLElement>(".pin")!, look = { x: 0, y: 0, tx: 0, ty: 0 };
+        let space: Space | null = null, gone = false, near = false, arrive = 0, cur3 = -2;
+        // Built while the visitor is still on the first screen, so arriving here costs nothing.
+        let asked = false;
+        const build = () => {
+          if (asked) return;
+          asked = true;
+          void import("./space").then((m) => whenIdle(() => {
+            if (gone) return;
+            try {
+              const s = m.getSpace();
+              if (!near) s.work(pin, { arrive: 0.02, dive: 0, cur: -2, px: 0, py: 0 }, performance.now());
+              space = s;
+            } catch {} // no WebGL: the title and the films stand on their own
+          })).catch(() => {});
+        };
+        const early = setTimeout(build, 3200);
+        const fetch3 = ScrollTrigger.create({ trigger: el, start: "top 240%", once: true, onEnter: build });
+        const seen3 = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; } });
+        const aim = (e: PointerEvent) => { look.tx = (e.clientX / innerWidth) * 2 - 1; look.ty = (e.clientY / innerHeight) * 2 - 1; };
+        const tick = () => {
+          if (!near || !space || reels.open >= 0) return;
+          const c = -1 - HEAD + st.progress * (total + HEAD + 0.35), rise = clamp(1 - el.getBoundingClientRect().top / innerHeight);
+          cur3 += (c - cur3) * 0.2;
+          arrive += (rise * 0.5 + clamp((cur3 + 1 + HEAD) / 0.42) * 0.55 - arrive) * 0.12;
+          look.x += (look.tx - look.x) * 0.05;
+          look.y += (look.ty - look.y) * 0.05;
+          space.work(pin, { arrive, dive: clamp((cur3 + 1) / 0.72), cur: cur3, px: look.x, py: look.y }, performance.now());
+        };
+        gsap.ticker.add(tick);
+        addEventListener("pointermove", aim, { passive: true });
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onUpdate: (s) => place(s.progress, s.isActive), onRefresh: (s) => place(s.progress, s.isActive), onToggle: (s) => place(s.progress, s.isActive) });
         place(st.progress, st.isActive);
         reels.go = (i) => scrollTo(st.start + ((i + 1 + HEAD) / (total + HEAD + 0.35)) * (st.end - st.start));
@@ -105,6 +136,12 @@ export default function Work({ projects }: { projects: Project[] }) {
           reels.cur = -9;
           clips.forEach((_, i) => run(i, false));
           st.kill();
+          gone = true;
+          clearTimeout(early);
+          fetch3.kill();
+          seen3.kill();
+          gsap.ticker.remove(tick);
+          removeEventListener("pointermove", aim);
           [head, rail, ...planes, ...caps].forEach((n) => n.removeAttribute("style"));
         };
       });
@@ -123,12 +160,6 @@ export default function Work({ projects }: { projects: Project[] }) {
     <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + HEAD + 0.35 } as CSSProperties} aria-labelledby="work-title">
       <div className="pin">
         <div className="work-head">
-          <div className="ring" aria-hidden="true" style={{ "--n": FRAMES.length } as CSSProperties}>
-            <div className="ring-spin">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {FRAMES.map((f, i) => <img key={f} src={f} alt="" loading="lazy" decoding="async" style={{ "--i": i } as CSSProperties} />)}
-            </div>
-          </div>
           <h2 id="work-title">Selected work</h2>
         </div>
         {projects.map((p) => (
