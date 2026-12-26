@@ -1,10 +1,10 @@
 import {
-  ACESFilmicToneMapping, BoxGeometry, type BufferGeometry, CapsuleGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog, Group,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Path, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Shape, SphereGeometry,
-  SRGBColorSpace, type Texture, TextureLoader, TorusGeometry, WebGLRenderer,
+  ACESFilmicToneMapping, BackSide, BoxGeometry, CanvasTexture, Color, DirectionalLight, ExtrudeGeometry, Fog, Group, type Material, Mesh, MeshBasicMaterial,
+  MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Shape, SRGBColorSpace, type Texture,
+  TextureLoader, WebGLRenderer,
 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FRAMES } from "@/lib/defaults";
-import { studio } from "./studio";
 
 /** Where something is: pixels from the centre of the view, y up, z towards the viewer. h is its height on screen at z = 0. */
 export type Pose = { x: number; y: number; z?: number; h: number; rx?: number; ry?: number; rz?: number; a?: number; /** Width compared with 9:16, cropping the picture. */ wide?: number; glow?: number };
@@ -14,7 +14,6 @@ export type Tools = (now: number, drift: number, dive?: number, calm?: number) =
 export type Room = { scene: Scene; world: Group; tools: Tools };
 
 const FOV = 32;
-const TAU = Math.PI * 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const out = (u: number) => (u >= 1 ? 1 : 1 - 2 ** (-10 * u));
 
@@ -32,7 +31,26 @@ function makeSpace() {
   let ratio = Math.min(devicePixelRatio, small ? 1.6 : 1.75), W = 1, H = 1, last = 0, slow = 0;
   const cam = new PerspectiveCamera(FOV, 1, 10, 12000);
   const pm = new PMREMGenerator(gl);
-  const env = pm.fromScene(studio(), 0.03).texture;
+  /** A product-photography set: big soft boxes in a dark (or white) cyclorama. This is what the metal reflects. */
+  const set = (bright: boolean) => {
+    const s = new Scene();
+    const shell = new Mesh(new BoxGeometry(40, 40, 40), new MeshBasicMaterial({ color: bright ? "#7d8580" : "#050706", side: BackSide }));
+    s.add(shell);
+    const box = (c: string, k: number, x: number, y: number, z: number, w: number, h: number) => {
+      const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k) }));
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      s.add(m);
+    };
+    box("#ffffff", bright ? 9 : 11, -6, 9, 7, 11, 5);
+    box("#fff6ea", bright ? 6 : 5, -11, 0, 3, 2, 12);
+    box(bright ? "#dff5e8" : "#25ff80", bright ? 5 : 6, 11, 2, -1, 3, 11);
+    box("#ffffff", bright ? 5 : 3.5, 3, -9, 6, 9, 1.4);
+    box("#cfe8da", 4, 1, 6, -11, 14, 1.6);
+    const t = pm.fromScene(s, 0.015).texture;
+    return t;
+  };
+  const env = set(false), day = set(true);
   pm.dispose();
   const load = new TextureLoader();
   const depth = () => H / 2 / Math.tan((FOV * Math.PI) / 360);
@@ -96,122 +114,55 @@ function makeSpace() {
     };
   };
 
-  /* The editor's tools, cast in metal. Each fits a box about one unit wide. */
-  const cast = (mats: { metal: MeshStandardMaterial; dark: MeshStandardMaterial; lit: MeshStandardMaterial }) => {
-    const { metal, dark, lit } = mats;
-    const cut = (pts: [number, number][], d = 0.12, holes: Path[] = []) => {
-      const s = new Shape();
-      pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
-      s.holes = holes;
-      return new ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3, curveSegments: 20 }).translate(0, 0, -d / 2);
-    };
-    const put = (g: Group, geo: BufferGeometry, m: MeshStandardMaterial, x = 0, y = 0, z = 0, rz = 0, rx = 0) => {
-      const o = new Mesh(geo, m);
-      o.position.set(x, y, z);
-      o.rotation.set(rx, 0, rz);
-      g.add(o);
-      return o;
-    };
-    const round = (r: number) => { const p = new Path(); p.absarc(0, 0, r, 0, TAU, true); return p; };
-    const slot = (x: number, y: number, w: number, h: number) => { const p = new Path(); p.moveTo(x, y); p.lineTo(x, y + h); p.lineTo(x + w, y + h); p.lineTo(x + w, y); return p; };
-    return {
-      playhead: () => { const g = new Group(); put(g, cut([[-0.22, 0.3], [0.22, 0.3], [0.22, 0.05], [0, -0.18], [-0.22, 0.05]], 0.16), lit, 0, 0.3); put(g, new CapsuleGeometry(0.024, 0.8, 4, 10), metal, 0, -0.28); return g; },
-      key: () => { const g = new Group(); put(g, cut([[0, 0.4], [0.4, 0], [0, -0.4], [-0.4, 0]], 0.18), lit); return g; },
-      razor: () => {
-        const g = new Group(), holes = [slot(-0.3, -0.035, 0.6, 0.07), slot(-0.06, -0.12, 0.12, 0.24)];
-        holes.length = 1;
-        put(g, cut([[-0.5, -0.22], [-0.46, -0.28], [0.46, -0.28], [0.5, -0.22], [0.5, 0.22], [0.46, 0.28], [-0.46, 0.28], [-0.5, 0.22]], 0.02, holes), metal);
-        return g;
-      },
-      scissors: () => {
-        const g = new Group();
-        for (const s of [1, -1]) {
-          const half = new Group();
-          put(half, cut([[-0.05, -0.05], [0.07, -0.02], [0.05, 0.3], [0, 0.62], [-0.05, 0.3]], 0.035), metal, 0, 0, s * 0.03);
-          put(half, new CapsuleGeometry(0.035, 0.22, 4, 10), dark, s * -0.05, -0.15, s * 0.03, s * -0.3);
-          put(half, new TorusGeometry(0.14, 0.04, 12, 32), dark, s * -0.16, -0.38, s * 0.03);
-          half.scale.x = s;
-          half.rotation.z = s * 0.24;
-          half.userData.snip = s;
-          g.add(half);
-        }
-        put(g, new CylinderGeometry(0.045, 0.045, 0.16, 20), lit, 0, 0, 0, 0, Math.PI / 2);
-        return g;
-      },
-      clapper: () => {
-        const g = new Group();
-        put(g, new BoxGeometry(0.95, 0.56, 0.07), dark, 0, -0.16);
-        for (const [y, r] of [[0.19, 0], [0.33, 0.24]] as const) {
-          const bar = new Group();
-          bar.position.set(-0.47, y, 0);
-          bar.rotation.z = r;
-          put(bar, new BoxGeometry(0.95, 0.11, 0.08), dark, 0.475);
-          for (let i = 0; i < 4; i++) put(bar, cut([[-0.05, -0.045], [0.05, -0.045], [0.1, 0.045], [0, 0.045]], 0.06), metal, 0.12 + i * 0.23, 0, 0);
-          g.add(bar);
-        }
-        for (const y of [-0.06, -0.24]) put(g, new BoxGeometry(0.8, 0.012, 0.08), metal, 0, y);
-        return g;
-      },
-      film: () => {
-        const holes = Array.from({ length: 6 }, (_, i) => [slot(-0.53 + i * 0.19, 0.21, 0.09, 0.08), slot(-0.53 + i * 0.19, -0.29, 0.09, 0.08)]).flat();
-        holes.push(...[-0.54, -0.16, 0.22].map((x) => slot(x, -0.15, 0.32, 0.3)));
-        const g = new Group();
-        put(g, cut([[-0.6, -0.34], [0.6, -0.34], [0.6, 0.34], [-0.6, 0.34]], 0.025, holes), dark);
-        return g;
-      },
-      curve: () => {
-        const g = new Group();
-        put(g, new CapsuleGeometry(0.018, 1, 4, 8), metal, 0, 0, 0, Math.PI / 2.6);
-        for (const s of [-1, 1]) put(g, new SphereGeometry(0.075, 24, 16), lit, s * 0.48, s * -0.2);
-        put(g, new BoxGeometry(0.17, 0.17, 0.17), metal);
-        return g;
-      },
-      sound: () => { const g = new Group(); [0.24, 0.5, 0.34, 0.8, 0.56, 0.95, 0.42, 0.66, 0.28].forEach((h, i) => put(g, new CapsuleGeometry(0.032, h * 0.7, 4, 10), i % 3 === 0 ? lit : metal, (i - 4) * 0.12)); return g; },
-      arrow: () => { const g = new Group(); put(g, cut([[-0.26, 0.45], [-0.26, -0.3], [-0.08, -0.14], [0.04, -0.42], [0.16, -0.37], [0.05, -0.09], [0.3, -0.07]], 0.13), metal); return g; },
-      type: () => { const g = new Group(); put(g, cut([[-0.36, 0.4], [0.36, 0.4], [0.36, 0.2], [0.1, 0.2], [0.1, -0.42], [-0.1, -0.42], [-0.1, 0.2], [-0.36, 0.2]], 0.17), dark); return g; },
-      wheel: () => {
-        const g = new Group();
-        const s = new Shape();
-        s.absarc(0, 0, 0.45, 0, TAU);
-        s.holes = [round(0.33)];
-        put(g, new ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, curveSegments: 40 }).translate(0, 0, -0.035), dark);
-        put(g, new CylinderGeometry(0.2, 0.22, 0.14, 36), metal, 0, 0, 0, 0, Math.PI / 2);
-        put(g, new SphereGeometry(0.06, 20, 14), lit, 0.2, 0.33, 0.05);
-        return g;
-      },
-    };
-  };
+  let tray: Promise<Map<string, Mesh[]>> | null = null;
+  const kit = () => (tray ??= new GLTFLoader().loadAsync("/tools.glb").then((f) => {
+    const all = new Map<string, Mesh[]>();
+    for (const top of f.scene.children) {
+      const parts: Mesh[] = [];
+      top.traverse((o) => { if (o instanceof Mesh) parts.push(o); });
+      all.set(top.name, parts);
+    }
+    return all;
+  }));
 
   const room = (bright: boolean): Room => {
     const scene = new Scene(), world = new Group();
     const bg = new Color(bright ? "#e3e9e4" : "#080b0a");
-    scene.environment = env;
-    scene.environmentIntensity = bright ? 1.15 : 0.9;
+    scene.environment = bright ? day : env;
+    scene.environmentIntensity = bright ? 1 : 1.15;
     scene.fog = new Fog(bg, 1, 2);
     const key = new DirectionalLight("#ffffff", bright ? 2.6 : 2.2);
     key.position.set(-0.6, 1, 1);
     const rim = new DirectionalLight("#1fff7a", bright ? 0.9 : 3.4);
     rim.position.set(0.9, 0.25, -0.5);
     scene.add(world, key, rim);
-    const mats = {
-      metal: new MeshStandardMaterial({ color: bright ? "#8f9a95" : "#a9b5af", metalness: 0.95, roughness: 0.26 }),
-      dark: new MeshStandardMaterial({ color: bright ? "#1a211e" : "#3a4540", metalness: 0.75, roughness: 0.38 }),
-      lit: new MeshStandardMaterial({ color: "#12c75a", metalness: 0.45, roughness: 0.3, emissive: "#0c9a47", emissiveIntensity: bright ? 0.35 : 0.9 }),
+    // The tools were modelled in Blender (public/tools.glb); its materials are matched here by name.
+    const mats: Record<string, Material> = {
+      st: new MeshStandardMaterial({ color: "#c3cbc7", metalness: 1, roughness: 0.2 }),
+      bk: new MeshPhysicalMaterial({ color: bright ? "#121614" : "#1c2220", metalness: 0.55, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+      gr: new MeshPhysicalMaterial({ color: "#04a34a", metalness: 0.25, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }),
+      rb: new MeshStandardMaterial({ color: "#151817", metalness: 0, roughness: 0.6 }),
+      wh: new MeshPhysicalMaterial({ color: "#e4eae6", metalness: 0, roughness: 0.3, clearcoat: 0.7 }),
+      gl: new MeshStandardMaterial({ color: "#0bbf56", emissive: "#12e06a", emissiveIntensity: 0.9, roughness: 0.3 }),
     };
-    const make = cast(mats);
-    const order = ["scissors", "key", "clapper", "playhead", "film", "arrow", "curve", "razor", "sound", "key", "type", "wheel", "scissors", "playhead", "razor", "film"] as const;
+    const order = ["scissors", "clap", "wheel", "film", "play", "arrow", "razor", "curve", "clap", "scissors", "film", "wheel", "key", "wave", "play", "razor"] as const;
     // Lanes keep the middle clear. Everything falls slowly by itself and faster with the scroll.
     const items = order.slice(0, small ? 9 : bright ? 12 : 16).map((kind, i, all) => {
-      const g = make[kind]();
+      const g = new Group();
+      void kit().then((all) => {
+        const src = all.get(kind);
+        if (!src) return;
+        for (const m of src) g.add(new Mesh(m.geometry, mats[(m.material as Material).name] ?? mats.st));
+      }).catch(() => {});
       const r = (n: number) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
       world.add(g);
       const side = i % 2 ? 1 : -1;
-      return { g, side, lane: 0.3 + 0.72 * r(1), y: (i + r(2) * 0.6) / all.length, z: (bright ? 0.55 : 0.25) + r(3) * 0.95, size: 0.11 + r(4) * 0.06, sx: 0.3 + r(5), sy: 0.3 + r(6), sz: r(7) - 0.5, fall: 0.75 + r(8) * 0.5 };
+      return { g, side, lane: 0.3 + 0.72 * r(1), y: (i + r(2) * 0.6) / all.length, z: (bright ? 0.55 : 0.25) + r(3) * 0.95, size: (kind === "key" ? 0.07 : 0.115) + r(4) * 0.05, sx: 0.3 + r(5), sy: 0.3 + r(6), sz: r(7) - 0.5, fall: 0.75 + r(8) * 0.5 };
     });
     const tools: Tools = (now, drift, dive = 0, calm = 0) => {
       const D = depth(), t = now / 1000;
       (scene.fog as Fog).near = D * 1.02;
-      (scene.fog as Fog).far = D * (bright ? 2.05 : 2.2);
+      (scene.fog as Fog).far = D * (bright ? 2.9 : 2.7);
       for (const o of items) {
         let z = -o.z * H * 0.92 + dive * H * 1.9;
         const far = (D - z) / D, span = H * far * 1.5;
@@ -224,7 +175,6 @@ function makeSpace() {
         o.g.position.set(x, y, z);
         o.g.rotation.set(t * 0.16 * o.sx + drift * 7 * o.sx + o.y * 9, t * 0.2 * o.sy + drift * 6 * o.sy, o.sz * 2 + drift * 3 * o.sz);
         o.g.scale.setScalar(H * o.size * (small ? 0.8 : 1));
-        for (const c of o.g.children) if (c.userData.snip) c.rotation.z = c.userData.snip * (0.2 + 0.13 * Math.sin(t * 1.7 + o.y * 20));
       }
     };
     return { scene, world, tools };

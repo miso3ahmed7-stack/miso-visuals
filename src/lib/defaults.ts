@@ -125,3 +125,13 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
 
 /** Stills from the finished edits (public/frames), shown in the 3D ring. Interleaved so neighbours differ. */
 export const FRAMES = ["15", "22", "01", "24", "11", "17", "04", "25", "19", "12", "26", "05", "16", "28", "13", "18", "23", "02", "20", "27", "14", "21", "06", "10"].map((n) => `/frames/${n}.webp`);
+
+/** What a client can order. Also the choices in the contact brief. */
+export const PROJECT_KINDS = ["Cinematic brand film", "YouTube video", "Reels", "Animation or 3D", "Something else"];
+/** The four films in "What we make" (public/films, rendered in Blender for this site). door is the shape the film opens through. */
+export const FORMATS = [
+  { id: "cinematic", title: "Cinematic", door: "iris", focus: "17%", kind: PROJECT_KINDS[0], cta: "Plan a brand film", text: "Brand films and commercials with the light, colour and pace of cinema.", makes: ["Brand films", "Commercials", "Colour grading"] },
+  { id: "youtube", title: "YouTube", door: "wide", focus: "52%", kind: PROJECT_KINDS[1], cta: "Plan a YouTube video", text: "Long videos people stay for: clear structure, sharp pacing, graphics that explain.", makes: ["Long-form edits", "Chapters and graphics", "Sound design"] },
+  { id: "reels", title: "Reels", door: "tall", focus: "46%", kind: PROJECT_KINDS[2], cta: "Plan a set of reels", text: "Vertical edits built around the first second, with captions and motion made for the phone.", makes: ["Reels", "TikTok", "Shorts"] },
+  { id: "animation", title: "Animation", door: "key", focus: "44%", kind: PROJECT_KINDS[3], cta: "Plan an animation", text: "Motion graphics and 3D that explain a product or give a brand its own movement.", makes: ["Motion graphics", "Logo animation", "3D"] },
+];

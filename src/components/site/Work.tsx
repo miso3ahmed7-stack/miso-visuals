@@ -90,7 +90,7 @@ export default function Work({ projects }: { projects: Project[] }) {
         // The room behind the films: prints fly in around the title, the camera passes through them, tools keep falling at the back.
         const pin = el.querySelector<HTMLElement>(".pin")!, look = { x: 0, y: 0, tx: 0, ty: 0 };
         let space: Space | null = null, gone = false, near = false, arrive = 0, cur3 = -2;
-        // Built while the visitor is still on the first screen, so arriving here costs nothing.
+        // Built two screens before it is needed, so arriving here costs nothing.
         let asked = false;
         const build = () => {
           if (asked) return;
@@ -104,8 +104,7 @@ export default function Work({ projects }: { projects: Project[] }) {
             } catch {} // no WebGL: the title and the films stand on their own
           })).catch(() => {});
         };
-        const early = setTimeout(build, 3200);
-        const fetch3 = ScrollTrigger.create({ trigger: el, start: "top 240%", once: true, onEnter: build });
+        const fetch3 = ScrollTrigger.create({ trigger: el, start: "top 320%", once: true, onEnter: build });
         const seen3 = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; } });
         const aim = (e: PointerEvent) => { look.tx = (e.clientX / innerWidth) * 2 - 1; look.ty = (e.clientY / innerHeight) * 2 - 1; };
         const tick = () => {
@@ -137,7 +136,6 @@ export default function Work({ projects }: { projects: Project[] }) {
           clips.forEach((_, i) => run(i, false));
           st.kill();
           gone = true;
-          clearTimeout(early);
           fetch3.kill();
           seen3.kill();
           gsap.ticker.remove(tick);

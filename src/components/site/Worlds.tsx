@@ -1,0 +1,107 @@
+"use client";
+import { useRef, type CSSProperties } from "react";
+import { FORMATS } from "@/lib/defaults";
+import { clamp, gsap, MOTION_OK, scrollTo, ScrollTrigger, stage, useGSAP } from "./motion";
+
+/** How each film opens over the last one: through an iris, a wide screen, a phone screen, a keyframe. k is 0–1. */
+const DOORS: Record<string, (k: number, w: number, h: number) => string> = {
+  iris: (k, w, h) => `circle(${k * Math.hypot(w, h) * 0.52}px at 50% 50%)`,
+  wide: (k, w, h) => { const b = Math.max(w, (h * 16) / 9) * k, x = Math.max(0, (w - b) / 2), y = Math.max(0, (h - (b * 9) / 16) / 2); return `inset(${y}px ${x}px round ${(1 - k) * 26}px)`; },
+  tall: (k, w, h) => { const t = Math.max(h, (w * 16) / 9) * k, y = Math.max(0, (h - t) / 2), x = Math.max(0, (w - (t * 9) / 16) / 2); return `inset(${y}px ${x}px round ${(1 - k) * 44}px)`; },
+  key: (k, w, h) => { const r = ((w + h) / 2) * k; return `polygon(${w / 2}px ${h / 2 - r}px, ${w / 2 + r}px ${h / 2}px, ${w / 2}px ${h / 2 + r}px, ${w / 2 - r}px ${h / 2}px)`; },
+};
+
+/** The four kinds of film we make. The camera moves into one picture and comes out in the next. */
+export default function Worlds() {
+  const root = useRef<HTMLElement>(null);
+  const n = FORMATS.length;
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        const el = root.current!;
+        const films = [...el.querySelectorAll<HTMLElement>(".world")], copies = [...el.querySelectorAll<HTMLElement>(".world-copy")], tabs = [...el.querySelectorAll<HTMLButtonElement>(".world-tabs button")];
+        const clips = films.map((f) => f.querySelector("video")!);
+        let on = -1, W = innerWidth, H = innerHeight, at = 0, live = false;
+        const size = () => { W = el.clientWidth; H = films[0].clientHeight; };
+        size();
+        const run = (i: number, play: boolean) => {
+          const v = clips[i];
+          if (!v || play === !v.paused) return;
+          if (play) { v.muted = true; v.play().catch(() => {}); } else v.pause();
+        };
+        const place = (p: number) => {
+          const c = p * n; // each film holds the screen for one unit; the next opens in its last third
+          films.forEach((f, i) => {
+            const k = i ? clamp((c - i + 0.34) / 0.34) : 1, e = k * k * (3 - 2 * k), leave = clamp((c - i - 0.66) / 0.34);
+            const seen = k > 0 && c < i + 1.02;
+            f.style.visibility = seen ? "visible" : "hidden";
+            f.style.clipPath = i && k < 1 ? DOORS[FORMATS[i].door](e, W, H) : "none";
+            (f.firstElementChild as HTMLElement).style.transform = `scale(${(1.28 - 0.28 * e + leave * leave * 0.55).toFixed(4)})`;
+            run(i, live && seen);
+          });
+          const now = Math.min(n - 1, Math.floor(c + 0.12));
+          if (now !== on) {
+            on = now;
+            copies.forEach((x, i) => (x.dataset.on = String(i === now)));
+            tabs.forEach((x, i) => x.setAttribute("aria-current", String(i === now)));
+          }
+          tabs.forEach((x, i) => x.style.setProperty("--k", clamp(c - i).toFixed(3)));
+        };
+        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: size });
+        ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onToggle: (x) => void (stage.covered = x.isActive) });
+        ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) clips.forEach((_, i) => run(i, false)); } });
+        const tick = () => {
+          if (!live) return;
+          const d = st.progress - at;
+          if (Math.abs(d) > 0.0002) at += Math.abs(d) > 0.4 ? d : d * 0.16;
+          place(at);
+        };
+        const go = tabs.map((t, i) => {
+          const f = () => scrollTo(st.start + ((i + 0.25) / n) * (st.end - st.start));
+          t.addEventListener("click", f);
+          return () => t.removeEventListener("click", f);
+        });
+        place(0);
+        gsap.ticker.add(tick);
+        return () => {
+          gsap.ticker.remove(tick);
+          go.forEach((f) => f());
+          stage.covered = false;
+          clips.forEach((_, i) => run(i, false));
+          films.forEach((f) => f.removeAttribute("style"));
+        };
+      });
+    },
+    { scope: root },
+  );
+
+  return (
+    <section ref={root} id="formats" data-scene="cut" data-name="What we make" className="worlds" style={{ "--n": n } as CSSProperties} aria-labelledby="formats-title">
+      <div className="pin">
+        <h2 id="formats-title" className="sr">What we make</h2>
+        {FORMATS.map((f) => (
+          <div key={f.id} className="world" aria-hidden="true">
+            <div className="world-film">
+              <video src={`/films/${f.id}.mp4`} poster={`/films/${f.id}.webp`} muted loop playsInline preload="none" tabIndex={-1} style={{ "--focus": f.focus } as CSSProperties} />
+            </div>
+          </div>
+        ))}
+        <div className="world-copies">
+          {FORMATS.map((f, i) => (
+            <article key={f.id} className="world-copy" data-on={i === 0}>
+              <h3><span><i>{f.title}</i></span></h3>
+              <p>{f.text}</p>
+              <ul>{f.makes.map((m) => <li key={m}>{m}</li>)}</ul>
+              <a className="btn btn-lit" data-magnet="" href="#contact" data-kind={f.kind}>{f.cta}</a>
+            </article>
+          ))}
+        </div>
+        <div className="world-tabs">
+          {FORMATS.map((f) => <button key={f.id} type="button">{f.title}</button>)}
+        </div>
+      </div>
+    </section>
+  );
+}

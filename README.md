@@ -24,7 +24,8 @@ Both need `ADMIN_SESSION_SECRET` (32+ characters). With neither, the dashboard i
 - `src/components/site/Hero.tsx`, `Work.tsx`, `Compare.tsx`, `Process.tsx`: the scroll scenes.
 - `src/app/(site)/site.css`: colours, glow and layout.
 - `src/components/site/Kinetic.tsx`: the living wordmark. Letters share one line edge to edge through the font's width axis; the underscore takes up the slack.
-- `src/components/site/space.ts`: the shared 3D room (one WebGL canvas that moves between sections): flying prints, falling editing tools, camera dives.
+- `src/components/site/Worlds.tsx`: "What we make". Four films in `public/films`, modelled and rendered in Blender for this site; texts and links are in `FORMATS` (`src/lib/defaults.ts`).
+- `src/components/site/space.ts`: the shared 3D room (one WebGL canvas that moves between sections): flying prints, falling editing tools (`public/tools.glb`, modelled in Blender), camera dives.
 - `src/components/site/Team.tsx` + `handoff.ts`: the bright team section. The film runs from scroll in that room, using a raw frame, its separated graphics and the finished frame in `public/handoff`.
 - `src/components/site/Index.tsx` + `bend.ts`: the project list and its hover preview.
 - `public/reel`: the first-screen showreel (still + video, wide and tall). `public/videos/*-s.mp4`: 12-second silent copies used wherever a built-in video plays by itself.

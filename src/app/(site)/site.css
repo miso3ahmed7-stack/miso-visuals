@@ -141,6 +141,27 @@ html[data-light] .nav-menu { border-color: rgb(11 17 14 / 0.4); }
 
 .work .space { -webkit-mask-image: linear-gradient(transparent, #000 14%); mask-image: linear-gradient(transparent, #000 14%); }
 
+/* What we make: four films, each opening through the last */
+.worlds { position: relative; height: calc(var(--n) * 135vh + 60vh); background: var(--ink); }
+.world, .world-film, .world video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world { overflow: hidden; }
+.world video { max-width: none; object-fit: cover; object-position: var(--focus) 50%; }
+.worlds .pin::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(75deg, rgb(6 8 7 / 0.86), rgb(6 8 7 / 0.3) 42%, transparent 60%), linear-gradient(transparent 62%, rgb(6 8 7 / 0.75)); }
+.world-copies { position: absolute; z-index: 2; left: var(--gut); right: var(--gut); bottom: clamp(96px, 14svh, 150px); display: grid; pointer-events: none; }
+.world-copy { grid-area: 1/1; align-self: end; max-width: 760px; visibility: hidden; opacity: 0; transition: opacity 0.35s, visibility 0s 0.35s; }
+.world-copy[data-on="true"] { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity 0.5s 0.15s; }
+.site .world-copy h3 { font-size: clamp(3.6rem, 10.5vw, 12rem); line-height: 0.95; letter-spacing: -0.06em; margin-left: -0.04em; }
+.world-copy h3 span { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.04em; }
+.world-copy h3 i { display: block; font-style: normal; transform: translateY(110%); transition: transform 0.5s; }
+.world-copy[data-on="true"] h3 i { transform: none; transition: transform 1.1s 0.1s var(--out); }
+.world-copy p { max-width: 36ch; font-size: clamp(1.1rem, 1.5vw, 1.5rem); line-height: 1.4; }
+.world-copy ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 16px 0 26px; padding: 0; color: #b9c5be; }
+.world-tabs { position: absolute; z-index: 2; left: var(--gut); right: var(--gut); bottom: clamp(20px, 4svh, 40px); display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+.site .world-tabs button { --k: 0; position: relative; padding: 14px 0 6px; color: #9aa8a0; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: color 0.3s; }
+.world-tabs button::before, .world-tabs button::after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: rgb(238 243 239 / 0.22); }
+.world-tabs button::after { background: var(--neon); transform: scaleX(var(--k)); transform-origin: 0 50%; }
+.site .world-tabs button:hover, .site .world-tabs button[aria-current="true"] { color: var(--text); }
+
 /* Work: a camera moving past the films */
 .work { position: relative; height: calc(var(--planes) * 118vh + 60vh); }
 .work .pin { perspective: 1100px; perspective-origin: 50% 50%; }
@@ -380,6 +401,10 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .screening-bar { flex-wrap: wrap; gap: 8px; }
   .screening-bar p { flex: 1 0 100%; }
   .site .screening-bar .btn { flex: 1; padding: 0 12px; }
+  .worlds { height: calc(var(--n) * 105vh + 60vh); }
+  .worlds .pin::after { background: linear-gradient(rgb(6 8 7 / 0.35), transparent 22%, transparent 34%, rgb(6 8 7 / 0.92) 72%); }
+  .site .world-copy h3 { font-size: 19vw; }
+  .site .world-tabs button { font-size: 0.8125rem; }
   .work-head h2 { font-size: 12vw; }
   .work { height: calc(var(--planes) * 95vh + 60vh); }
   .site .frame { height: min(62svh, 118vw); }
@@ -432,7 +457,12 @@ html[data-motion="off"] {
   .site *, .site *::before { animation: none !important; transition: none !important; }
   .kin i { font-variation-settings: "wdth" 104; }
   .reel { transform: none; }
-  .hero, .work, .process, .thecut, .stand, .desk { height: auto; }
+  .hero, .work, .process, .thecut, .stand, .desk, .worlds { height: auto; }
+  .worlds .pin { position: relative; height: auto; overflow: visible; display: grid; gap: 60px 24px; padding: 12vh var(--gut); }
+  .worlds .pin::after, .world-tabs, .world { display: none; }
+  .world-copies { position: static; gap: 60px; }
+  .world-copy { grid-area: auto; visibility: visible; opacity: 1; pointer-events: auto; }
+  .world-copy h3 i { transform: none; }
   .hero .pin { height: auto; overflow: visible; position: relative; }
   .hero-reel { height: 100svh; }
   .hero-copy { position: relative; inset: auto; padding: 46svh var(--gut) 5svh; }

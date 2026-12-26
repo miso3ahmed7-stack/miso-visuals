@@ -4,7 +4,7 @@ import type { Actor, Pose } from "./guide-scene";
 import { clamp, gsap, reducedMotion, reels, scrollTo, whenIdle } from "./motion";
 
 const HIDE = "mv:guide-off";
-const NEXT: [string, string][] = [["top", "Intro"], ["work", "Work"], ["index", "All projects"], ["before-after", "Before & After"], ["services", "Services"], ["team", "Team"], ["process", "Process"], ["about", "About"], ["contact", "Contact"]];
+const NEXT: [string, string][] = [["top", "Intro"], ["formats", "What we make"], ["work", "Work"], ["index", "All projects"], ["before-after", "Before & After"], ["services", "Services"], ["team", "Team"], ["process", "Process"], ["about", "About"], ["contact", "Contact"]];
 
 type Act = { label: string; run: () => void };
 /** Where the guide should be right now: the point it stands at (its centre), its size, pose, what it looks at and says. */
@@ -38,7 +38,7 @@ export default function Guide() {
     const text = talk.querySelector("p")!;
     const $ = (s: string) => document.querySelector<HTMLElement>(s);
     const box = (s: string) => $(s)?.getBoundingClientRect();
-    const blocks = [".hero", ".work", ".index", ".thecut", ".viewer", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
+    const blocks = [".hero", ".worlds", ".work", ".index", ".thecut", ".viewer", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
       .map((s) => [s, $(s)] as const).filter((b): b is readonly [string, HTMLElement] => !!b[1]);
     const spots = NEXT.map(([id]) => document.getElementById(id));
     const frames = [...document.querySelectorAll<HTMLElement>(".plane .frame")];

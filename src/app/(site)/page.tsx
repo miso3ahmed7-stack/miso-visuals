@@ -15,6 +15,7 @@ import { About, Contact, Services } from "@/components/site/Sections";
 import SmoothScroll from "@/components/site/SmoothScroll";
 import Team from "@/components/site/Team";
 import Work from "@/components/site/Work";
+import Worlds from "@/components/site/Worlds";
 import { siteUrl } from "@/lib/config";
 import { getSiteContent } from "@/lib/store";
 import "./site.css";
@@ -50,6 +51,7 @@ export default async function Page() {
       <div className="motion-hint"><MotionToggle /></div>
       <main>
         <Hero s={s} />
+        <Worlds />
         <Work projects={ordered} />
         <Index projects={ordered} instagramUrl={s.contact.instagramUrl} />
         {comparisons.length > 0 && <><TheCut item={comparisons.find(hasSplit)} /><Viewer items={comparisons} /></>}
