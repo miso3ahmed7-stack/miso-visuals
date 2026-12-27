@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { reducedMotion } from "./motion";
+import { isPhone, reducedMotion } from "./motion";
 
 const REST = 104, NARROW = 56, WIDE = 150;
 
@@ -14,7 +14,7 @@ export default function Kinetic({ brand }: { brand: string }) {
   const [left, right] = cut > 0 ? [brand.slice(0, cut), brand.slice(cut + 1)] : [brand, ""];
 
   useEffect(() => {
-    if (reducedMotion()) return;
+    if (reducedMotion() || isPhone()) return; // set at its resting width by the stylesheet, so the name is sharp at first paint
     const el = ref.current!;
     const letters = [...el.querySelectorAll<HTMLElement>("i")];
     const now = letters.map(() => NARROW), shown = letters.map(() => 0);

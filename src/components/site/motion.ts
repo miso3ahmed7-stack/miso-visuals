@@ -20,6 +20,8 @@ export const reducedMotion = () => typeof document !== "undefined" && document.d
 export const MOTION_OK = reducedMotion() ? "not all" : "all";
 /** Run heavy set-up in a gap between frames. */
 export const whenIdle = (fn: () => void) => { if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout: 1500 }); else setTimeout(fn, 60); };
+/** Phones and small tablets: nothing is drawn in 3D live there. They get the same scenes filmed in advance. */
+export const isPhone = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 860px)").matches;
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /** Shared between the scenes and the light behind them. */
@@ -46,7 +48,6 @@ export const reels = {
 export const scroller: { lenis: Lenis | null } = { lenis: null };
 export function scrollTo(target: string | number) {
   if (scroller.lenis) scroller.lenis.scrollTo(target, { duration: 1.6 });
-  else if (typeof target === "number") window.scrollTo(0, target);
-  else document.querySelector(target)?.scrollIntoView();
+  else window.scrollTo({ top: typeof target === "number" ? target : (document.querySelector(target)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 export { gsap, ScrollTrigger, useGSAP };

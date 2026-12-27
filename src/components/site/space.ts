@@ -13,6 +13,8 @@ export type Pic = { root: Group; set: (p: Pose) => void };
 export type Tools = (now: number, drift: number, dive?: number, calm?: number) => void;
 export type Room = { scene: Scene; world: Group; tools: Tools };
 
+/** Set while filming the team scene for phones (see blender/README.md): full resolution, no adapting. */
+const CAPTURE = process.env.NEXT_PUBLIC_CAPTURE === "1";
 const FOV = 32;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const out = (u: number) => (u >= 1 ? 1 : 1 - 2 ** (-10 * u));
@@ -28,7 +30,7 @@ function makeSpace() {
   const gl = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   gl.toneMapping = ACESFilmicToneMapping;
   const small = innerWidth < 861;
-  let ratio = Math.min(devicePixelRatio, small ? 1.6 : 1.75), W = 1, H = 1, last = 0, slow = 0;
+  let ratio = CAPTURE ? devicePixelRatio : Math.min(devicePixelRatio, 2), W = 1, H = 1, last = 0, slow = 0;
   const cam = new PerspectiveCamera(FOV, 1, 10, 12000);
   const pm = new PMREMGenerator(gl);
   /** A product-photography set: big soft boxes in a dark (or white) cyclorama. This is what the metal reflects. */
@@ -197,7 +199,7 @@ function makeSpace() {
     // A device that can't keep up gets fewer pixels rather than fewer frames.
     const dt = now - last;
     last = now;
-    if (dt > 30 && dt < 120 && ratio > 0.8 && ++slow > 40) { slow = 0; ratio *= 0.78; gl.setPixelRatio(ratio); gl.setSize(W, H, false); }
+    if (!CAPTURE && dt > 34 && dt < 120 && ratio > 1.15 && ++slow > 40) { slow = 0; ratio = Math.max(1.15, ratio * 0.85); gl.setPixelRatio(ratio); gl.setSize(W, H, false); }
     gl.render(r.scene, cam);
   };
 
@@ -223,7 +225,7 @@ function makeSpace() {
         y: y * H * (small ? 0.86 : 0.82) * (1 + dive * 0.3) + (from === "t" ? away * H * 1.15 : 0) + Math.sin(now / 1900 + i * 1.3) * H * 0.008,
         z: Z, h: tall,
         ry: -x * 0.75 + (from === "l" ? -1.5 : from === "r" ? 1.5 : 0) * away, rx: y * 0.35 + (from === "t" ? 1.5 * away : 0), rz: Math.sin(i * 2.4) * 0.06 + away * 0.25 * (i % 2 ? 1 : -1),
-        a: clamp(u * 5) * near, glow: 0.24,
+        a: clamp(u * 5) * near, glow: 0.07,
       });
     });
     r.world.rotation.set(s.py * 0.03, s.px * 0.05, 0);

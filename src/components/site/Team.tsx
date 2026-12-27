@@ -2,8 +2,9 @@
 import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import Flip from "./Flip";
+import type { Flipbook } from "./flipbook";
 import type { Film } from "./handoff";
-import { clamp, gsap, MOTION_OK, scrollTo, ScrollTrigger, stage, useGSAP } from "./motion";
+import { clamp, gsap, isPhone, MOTION_OK, scrollTo, ScrollTrigger, stage, useGSAP } from "./motion";
 
 /** A number whose digits roll into place like a counter, once, when it is first seen. */
 function Count({ value }: { value: number }) {
@@ -20,6 +21,8 @@ function Count({ value }: { value: number }) {
 
 /** Length of the closing dive, in desks. */
 const DIVE = 0.9;
+/** The same scene filmed for phones: public/desk, evenly spaced over the whole run. */
+const FILMED = { n: 96, w: 1080, h: 2337 };
 
 /** Who does the work: the claim, the numbers, then one shot handed from desk to desk as you scroll. */
 export default function Team({ s }: { s: SiteSettings }) {
@@ -40,10 +43,16 @@ export default function Team({ s }: { s: SiteSettings }) {
         ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onToggle: (x) => void (stage.covered = x.isActive) });
         ScrollTrigger.create({ trigger: ".count", start: "top 88%", once: true, onEnter: () => el.querySelectorAll<HTMLElement>(".count").forEach((c) => (c.dataset.in = "")) });
 
-        let film: Film | null = null, at = 0, p = 0, live = false, dead = false, on = -1;
+        const filmed = isPhone() && process.env.NEXT_PUBLIC_CAPTURE !== "1";
+        let film: Film | null = null, book: Flipbook | null = null, at = 0, p = 0, live = false, dead = false, on = -1;
         const st = ScrollTrigger.create({ trigger: desk, start: "top top", end: "bottom bottom", onUpdate: (x) => { p = x.progress; } });
         // The film is fetched when the section is a screen away.
-        ScrollTrigger.create({ trigger: el, start: "top 200%", once: true, onEnter: () => void Promise.all([import("./handoff"), import("./space")]).then(([m, sp]) => { if (!dead && canvas.current) film = m.makeFilm(canvas.current, pin, sp.getSpace()); }).catch(() => {}) });
+        ScrollTrigger.create({ trigger: el, start: "top 200%", once: true, onEnter: () => {
+          if (!filmed) return void live3d();
+          canvas.current!.classList.add("filmed");
+          void import("./flipbook").then((m) => { if (dead) return; book = m.makeFlipbook(canvas.current!, { ...FILMED, src: (i) => `/desk/${String(i + 1).padStart(2, "0")}.webp` }); book.load(); });
+        } });
+        const live3d = () => Promise.all([import("./handoff"), import("./space")]).then(([m, sp]) => { if (!dead && canvas.current) film = m.makeFilm(canvas.current, pin, sp.getSpace()); }).catch(() => {});
         ScrollTrigger.create({ trigger: desk, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; } });
         const tick = () => {
           if (!live) return;
@@ -51,7 +60,9 @@ export default function Team({ s }: { s: SiteSettings }) {
           at += (p - at) * 0.16;
           if (Math.abs(p - at) > 0.3) at = p; // arrived by a link, not by scrolling
           const k = at * (5 + DIVE);
-          film?.draw(k < 5 ? Math.min(4.999, 0.1 + k * 0.98) : Math.min(6, 5 + (k - 5) / DIVE), performance.now());
+          const f = k < 5 ? Math.min(4.999, 0.1 + k * 0.98) : Math.min(6, 5 + (k - 5) / DIVE);
+          if (book) { book.seek(f / 6); pin.style.setProperty("--dive", clamp(f - 5).toFixed(3)); }
+          film?.draw(f, performance.now());
           const deep = k > 5 + DIVE * 0.55;
           if (deep !== dark) { dark = deep; light(!deep && root.current!.getBoundingClientRect().bottom > 44); }
           const now = Math.min(n - 1, Math.floor((k / 5) * n));
@@ -68,6 +79,7 @@ export default function Team({ s }: { s: SiteSettings }) {
         });
         return () => {
           dead = true;
+          book?.dispose();
           jump.forEach((f) => f());
           gsap.ticker.remove(tick);
           removeEventListener("resize", size);

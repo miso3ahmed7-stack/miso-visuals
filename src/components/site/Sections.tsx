@@ -1,5 +1,5 @@
 "use client";
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 import { isCutout, whatsappUrl } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
@@ -137,10 +137,19 @@ export function Contact({ s }: { s: SiteSettings }) {
         <Brief contact={c} brand={s.brand} />
       </div>
       <footer>
-        <p>{s.footer.tagline}</p>
-        <p>{s.footer.note}</p>
-        <p>© {new Date().getFullYear()} {s.brand}</p>
-        <MotionToggle />
+        <div className="foot-cols">
+          <p className="foot-line">{s.footer.tagline}</p>
+          <nav aria-label="Footer">
+            <a href="#formats">What we make</a><a href="#work">Work</a><a href="#before-after">Before &amp; After</a><a href="#services">Services</a><a href="#team">Team</a><a href="#about">About</a>
+          </nav>
+          <div>
+            <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram</a>
+            <MotionToggle />
+          </div>
+        </div>
+        <p className="foot-mark" aria-hidden="true" style={{ "--n": s.brand.length } as CSSProperties}>{s.brand.includes("_") ? <>{s.brand.split("_")[0]}<b />{s.brand.split("_").slice(1).join("_")}</> : s.brand}</p>
+        <div className="foot-end"><p>© {new Date().getFullYear()} {s.brand}</p><p>{s.footer.note}</p></div>
       </footer>
     </section>
   );

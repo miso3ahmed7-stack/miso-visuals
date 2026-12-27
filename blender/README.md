@@ -1,8 +1,10 @@
 Sources of the four films in `public/films` and the tools in `public/tools.glb`.
 
-Run from this folder with `pip install bpy==5.2.6 opencv-python-headless pillow`: `python cinematic.py all` renders 96 frames to `out/`, `post.py 'out/lens/*.png' cinematic` grades and encodes them.
+Run from this folder with `pip install bpy==5.2.6 opencv-python-headless pillow`: `python cinematic.py all` renders 96 frames to `out/`, `post_films.py lens_tall cinematic-tall 900x1600 24` sharpens, fills the half-steps and encodes them.
 They expect `f.ttf` (Instrument Sans) and stills or frame sequences of the edits in `tex/` (`r0`–`r4` as 432 px wide jpg sequences at 24 fps, `w0`–`w7` as 16:9 stills).
 
 `FILM=tall` renders the upright cut for phones, `FILM=hd` the wide one.
 
 The opening: `python camera.py tall x all` and `python camera.py wide x all` render the camera coming apart; `restA` and `restB` instead of `x` render the two exposures of the first screen. `post_camera.py` then writes `public/camera`. The monitor plays `tex/show` (any 16:9 jpg sequence).
+
+Phones draw no live 3D. The team scene is filmed for them: build with `NEXT_PUBLIC_CAPTURE=1`, serve on port 3600, run `film-team-scene.js` (Playwright), and save its 96 frames as webp in `public/desk`.

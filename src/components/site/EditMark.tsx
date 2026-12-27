@@ -70,7 +70,7 @@ export default function EditMark() {
       at.tilt += (gsap.utils.clamp(-18, 18, (at.x - px) * -0.7) - at.tilt) * 0.16;
       el.style.transform = `translate3d(${at.x}px,${at.y}px,0) rotate(${at.tilt.toFixed(2)}deg)`;
       const lx = (at.tx / innerWidth) * 2 - 1 - lean.x, ly = (at.ty / innerHeight) * 2 - 1 - lean.y;
-      if (Math.abs(lx) + Math.abs(ly) < 0.002) return;
+      if (touch || Math.abs(lx) + Math.abs(ly) < 0.002) return;
       lean.x += lx * 0.06;
       lean.y += ly * 0.06;
       for (const t of tilts) {

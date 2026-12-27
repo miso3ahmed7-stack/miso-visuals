@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { lightCopy, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
-import { clamp, gsap, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP, whenIdle } from "./motion";
+import { FRAMES } from "@/lib/defaults";
+import { clamp, gsap, isPhone, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP, whenIdle } from "./motion";
 import Player, { playable } from "./Player";
 import type { Space } from "./space";
 
@@ -91,7 +92,7 @@ export default function Work({ projects }: { projects: Project[] }) {
         const pin = el.querySelector<HTMLElement>(".pin")!, look = { x: 0, y: 0, tx: 0, ty: 0 };
         let space: Space | null = null, gone = false, near = false, arrive = 0, cur3 = -2;
         // Built two screens before it is needed, so arriving here costs nothing.
-        let asked = false;
+        let asked = isPhone(); // there the prints are plain images, moved by the compositor
         const build = () => {
           if (asked) return;
           asked = true;
@@ -116,6 +117,11 @@ export default function Work({ projects }: { projects: Project[] }) {
           look.y += (look.ty - look.y) * 0.05;
           space.work(pin, { arrive, dive: clamp((cur3 + 1) / 0.72), cur: cur3, px: look.x, py: look.y }, performance.now());
         };
+        if (asked) {
+          const prints = [...head.querySelectorAll<HTMLElement>(".print-fly")];
+          const come = gsap.timeline({ defaults: { ease: "power3.out", duration: 1 }, scrollTrigger: { trigger: el, start: "top 80%", end: "top -12%", scrub: 0.4 } });
+          prints.forEach((m, i) => come.fromTo(m, { xPercent: [-260, 260, 0][i % 3], yPercent: i % 3 === 2 ? -260 : 0, rotationY: [-80, 80, 0][i % 3], rotationX: i % 3 === 2 ? 70 : 0, transformPerspective: 900 }, { xPercent: 0, yPercent: 0, rotationY: [14, -14, 0][i % 3], rotationX: 0 }, i * 0.09));
+        }
         gsap.ticker.add(tick);
         addEventListener("pointermove", aim, { passive: true });
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onUpdate: (s) => place(s.progress, s.isActive), onRefresh: (s) => place(s.progress, s.isActive), onToggle: (s) => place(s.progress, s.isActive) });
@@ -158,6 +164,10 @@ export default function Work({ projects }: { projects: Project[] }) {
     <section ref={root} id="work" data-scene="tunnel" className="work" style={{ "--planes": total + HEAD + 0.35 } as CSSProperties} aria-labelledby="work-title">
       <div className="pin">
         <div className="work-head">
+          <div className="prints" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {FRAMES.slice(0, 8).map((f, i) => <img key={f} className={`print-fly pf-${i}`} src={f} alt="" loading="lazy" decoding="async" />)}
+          </div>
           <h2 id="work-title">Selected work</h2>
         </div>
         {projects.map((p) => (

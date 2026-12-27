@@ -1,12 +1,12 @@
 "use client";
 import Lenis from "lenis";
 import { useEffect } from "react";
-import { gsap, reducedMotion, scroller, ScrollTrigger } from "./motion";
+import { gsap, isPhone, reducedMotion, scroller, ScrollTrigger } from "./motion";
 
 export default function SmoothScroll() {
   useEffect(() => {
     document.fonts.ready.then(() => ScrollTrigger.refresh());
-    if (reducedMotion()) return;
+    if (reducedMotion() || isPhone()) return; // a finger already scrolls smoothly
     const lenis = new Lenis({ lerp: 0.1, respectReducedMotion: false });
     scroller.lenis = lenis;
     lenis.on("scroll", ScrollTrigger.update);

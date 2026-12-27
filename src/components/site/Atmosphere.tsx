@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { reducedMotion, stage } from "./motion";
+import { isPhone, reducedMotion, stage } from "./motion";
 
 /**
  * The room behind the page: one soft light drifting through haze, graphite with a trace of green.
@@ -41,6 +41,7 @@ const SCENES: Record<string, Scene> = {
 export default function Atmosphere() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if (isPhone()) return; // the gradient in the stylesheet is the same light, for free
     const canvas = ref.current!;
     const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
     if (!gl) return; // the CSS gradient behind the canvas stays visible

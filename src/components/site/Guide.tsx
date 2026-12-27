@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Actor, Pose } from "./guide-scene";
-import { clamp, gsap, reducedMotion, reels, scrollTo, whenIdle } from "./motion";
+import { clamp, gsap, isPhone, reducedMotion, reels, scrollTo, whenIdle } from "./motion";
 
 const HIDE = "mv:guide-off";
 const NEXT: [string, string][] = [["top", "Intro"], ["formats", "What we make"], ["work", "Work"], ["index", "All projects"], ["before-after", "Before & After"], ["services", "Services"], ["team", "Team"], ["process", "Process"], ["about", "About"], ["contact", "Contact"]];
@@ -29,6 +29,7 @@ export default function Guide() {
 
   useEffect(() => {
     if (off || reducedMotion()) return;
+    if (isPhone()) return setOff(true);
     try {
       if (sessionStorage.getItem(HIDE)) return setOff(true);
     } catch {}

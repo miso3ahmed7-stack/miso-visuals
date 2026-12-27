@@ -74,7 +74,6 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 };
 
 const AT = "2026-11-21T00:00:00.000Z";
-const REELS = ["DblGVEPB0hQ", "DfkCw1rOMni", "DfGVvcABgWT"].map((c) => `https://www.instagram.com/reel/${c}/`);
 
 export const emptyProject = (): Project => ({
   id: "", title: "", description: "", category: "", year: "", coverUrl: "", posterUrl: "", instagramUrl: "", videoUrl: "",
@@ -105,11 +104,6 @@ export const DEFAULT_COMPARISONS: Comparison[] = [
     beforeVideoUrl: `${e.before}.mp4`, afterVideoUrl: `${e.after}.mp4`, beforePosterUrl: `${e.before}.jpg`, afterPosterUrl: `${e.after}.jpg`,
     order: i, createdAt: AT, updatedAt: AT,
   })),
-  ...REELS.map((instagramUrl, i) => ({
-    ...emptyComparison(), id: `cmp-seed-${i + 1}`, title: `Reel 0${i + 1}`,
-    description: "Raw footage on one side, the finished edit on the other. Watch the full transformation on Instagram.",
-    instagramUrl, order: EDITS.length + i, createdAt: AT, updatedAt: AT,
-  })),
 ];
 
 /** Fill anything missing in stored settings from the defaults, so older saves keep working. */
@@ -124,8 +118,8 @@ export function mergeSettings(raw: Partial<SiteSettings> | null | undefined): Si
   };
 }
 
-/** Stills from the finished edits (public/frames), shown in the 3D ring. Interleaved so neighbours differ. */
-export const FRAMES = ["35", "15", "22", "33", "01", "24", "36", "11", "17", "32", "04", "25", "19", "12", "26", "05", "16", "28", "13", "18", "23", "02", "20", "27", "14", "21", "06", "10"].map((n) => `/frames/${n}.webp`);
+/** Stills from the finished edits that fly in around "Selected work" (public/frames, 540x960). Neighbours differ. */
+export const FRAMES = Array.from({ length: 14 }, (_, i) => `/frames/${String(i + 1).padStart(2, "0")}.webp`);
 
 /** What a client can order. Also the choices in the contact brief. */
 export const PROJECT_KINDS = ["Cinematic brand film", "YouTube video", "Reels", "Animation or 3D", "Something else"];
