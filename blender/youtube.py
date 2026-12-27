@@ -3,7 +3,7 @@ s=reset();random.seed(5)
 L=14.0;TR=5;tw=1.0
 gr=mat('gr',(.03,.036,.033),.55,.36,bump=26);gl=mat('gl',(.25,.32,.28),0,.12,trans=.75,ior=1.35,coat=.4);steel=mat('st',(.5,.54,.52),1,.2);rail=mat('rail',(.01,.012,.011),.2,.2)
 wav=mat('wav',(.012,.075,.034),.35,.28);hot=mat('hot',(0,.6,.2),0,.3,(0,.9,.22),4)
-mesh('floor',[(-60,-60,-.06),(90,-60,-.06),(90,60,-.06),(-60,60,-.06)],[(0,1,2,3)],mat('fl',(.007,.009,.008),0,.24,bump=4),smooth=False)
+mesh('floor',[(-60,-60,-.06),(90,-60,-.06),(90,60,-.06),(-60,60,-.06)],[(0,1,2,3)],mat('fl',(.007,.009,.008),0,.06),smooth=False)
 pics=[imgmat(f'w{i}',S+f'tex/w{i}.jpg',0,1.15,.1) for i in range(8)]
 def clip(x,w,y,h,m,top=None):
     for k in range(-1,4):
@@ -49,5 +49,5 @@ def up(t):
     for o in BARS:
         d=o.location.x-(x+4.4);e=math.exp(-(d/.28)**2)*1.5+(.42*math.exp(d/2.2) if d<0 else 0);o.color=(0,.85*e,.2*e,1)
     for k,q in zip(K,kl):k.location=q+Vector((x,0,0))
-    look(cam,(x-.2,-5.0+.25*math.sin(a),2.7+.15*math.cos(a)),(x+4.5,.1,.1));cam.data.dof.focus_distance=(Vector((x+4.0,-.4,.3))-cam.location).length
+    (look(cam,(x-1.0+.2*math.sin(a),-3.5,3.6+.12*math.cos(a)),(x+4.2,.2,-1.25)) if TALL else look(cam,(x-.2,-5.0+.25*math.sin(a),2.7+.15*math.cos(a)),(x+4.5,.1,.1)));cam.data.dof.focus_distance=(Vector((x+4.0,-.4,.3))-cam.location).length
 go('long',up)

@@ -18,9 +18,9 @@ void main(){
  float haze=fbm(p*1.15+vec2(t*.018,-s*.8)+fbm(p*.9-vec2(t*.012,0.))*1.2);
  float d=length((p-src)*vec2(.8,1.));
  float l=power*(.25+haze*.95)*exp(-d*d*1.5)+.05*haze*exp(-dot(p-ptr,p-ptr)*5.);
- vec3 c=vec3(.0235,.0314,.0275);
- c+=vec3(.052,.098,.074)*smoothstep(0.,.55,l)+vec3(.03,.24,.115)*smoothstep(.34,1.05,l);
- c+=(h(gl_FragCoord.xy+fract(t)*61.)-.5)*.016;
+ vec3 c=vec3(.0118,.0157,.0137);
+ c+=vec3(.034,.066,.05)*smoothstep(0.,.55,l)+vec3(.02,.19,.09)*smoothstep(.34,1.05,l);
+ c+=(h(gl_FragCoord.xy)-.5)*.004; // only enough to stop banding: grain at this size would read as dirt
  gl_FragColor=vec4(c,1.);}`;
 
 type Scene = { x: number; y: number; power: number };

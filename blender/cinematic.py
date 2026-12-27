@@ -33,7 +33,8 @@ def ringtext(t,r,y,size,arc,start,m,face=False,par=None):
         else:M=Matrix((tan,Vector((0,1,0)),rad)).transposed()
         o.matrix_world=Matrix.Translation(p)@M.to_4x4()
         if par:o.parent=par
-ringtext('MISO_VISUALS     50 mm     T1.5',1.255,-.062,.105,-.072,math.pi*.5+.072*15,white,True)
+lathe('front',[(1.165,-.02),(1.17,-.0625),(1.335,-.0625),(1.34,-.02)],mat('matt',(.006,.007,.007),0,.75))
+ringtext('MISO_VISUALS     50 mm     T1.5',1.255,-.0665,.105,-.072,math.pi*.5+.072*15,white,True)
 for i in range(24):
     ringtext(['3','4','5','7','10','15','30','∞'][i%8],1.527,1.98,.13,0,TAU*i/24,white,par=ring)
 for i in range(120):
@@ -61,7 +62,7 @@ def iris(rho):
             for idx,(x,z) in((k,(ix,iz)),(NV+k,(max(ox,ix),oz))):
                 o.data.vertices[idx].co=(x*math.cos(th)-z*math.sin(th),1.6+.05*z,x*math.sin(th)+z*math.cos(th))
         o.data.update()
-floor=mesh('floor',[(-30,-30,-1.75),(30,-30,-1.75),(30,30,-1.75),(-30,30,-1.75)],[(0,1,2,3)],mat('fl',(.008,.01,.009),0,.16,bump=9),smooth=False)
+floor=mesh('floor',[(-30,-30,-1.75),(30,-30,-1.75),(30,30,-1.75),(-30,30,-1.75)],[(0,1,2,3)],mat('fl',(.008,.01,.009),0,.06),smooth=False)
 k1=area((-4,-4.5,4.6),(0,0,0),1.3,900,(1,.98,.95),5);k2=area((5,-2,2.4),(0,1,0),.6,420,(.35,1,.6),6);k3=area((0,5,5),(0,1.5,0),6,420,(.8,.95,1),1);bar=area((0,-7,3),(0,0,0),.35,300,(1,1,1),6)
 il=area((0,1.0,.0),(0,1.6,0),.1,0,(1,1,1))
 for i in range(3):
@@ -69,7 +70,7 @@ for i in range(3):
 cam=camera(62,1.6);cam.data.dof.focus_distance=5
 def up(t):
     a=TAU*t
-    look(cam,(-3.0+.55*math.sin(a),-5.1+.18*math.cos(a),.75+.22*math.cos(a)),(.42,.55,-.02));cam.data.dof.focus_distance=(cam.location-Vector((-.4,-.1,.2))).length
+    (look(cam,(-2.0+.45*math.sin(a),-6.7+.15*math.cos(a),1.0+.2*math.cos(a)),(.12,.5,-.62)) if TALL else look(cam,(-3.0+.55*math.sin(a),-5.1+.18*math.cos(a),.75+.22*math.cos(a)),(.42,.55,-.02)));cam.data.dof.focus_distance=(cam.location-Vector((-.4,-.1,.2))).length
     ring.rotation_euler=(0,.42*math.sin(a),0)
     iris(.36+.17*math.cos(a))
     x=4.8*math.sin(a+.6);bar.location=(x,-6.2,3.2+1.2*math.cos(a));bar.rotation_euler=(Vector((0,0,0))-bar.location).to_track_quat('-Z','Y').to_euler()

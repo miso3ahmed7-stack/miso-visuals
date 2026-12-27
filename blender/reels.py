@@ -1,7 +1,7 @@
 from lib import *
 s=reset()
 steel=mat('ti',(.42,.45,.44),1,.22,aniso=.3,bump=40);dark=mat('d',(.012,.014,.013),.3,.3);gre=mat('g',(0,.5,.17),.2,.3,(0,.9,.22),3);cam_=mat('lg',(.01,.01,.012),.2,.05,coat=1)
-fl=mat('fl',(.012,.014,.013),0,.13,bump=5)
+fl=mat('fl',(.012,.014,.013),0,.07)
 mesh('floor',[(-40,-40,0),(40,-40,0),(40,40,0),(-40,40,0)],[(0,1,2,3)],fl,smooth=False)
 W,H,D=1.3,2.38,.1
 def rounded(w,h,r,n=10):
@@ -23,15 +23,15 @@ def phone(i,seq):
     pill=slab('pill',.3,.075,.037,-D/2-.009,-D/2-.006,mat('blk',(0,0,0),0,.1),0);pill.location=(0,0,H/2-.13)
     for q in(a,b,o,btn,pill):q.parent=e
     return e
-P=[phone(i,q) for i,q in enumerate([0,1,2,3,4])]
+P=[phone(i,q) for i,q in enumerate([1,0,2,3,4])]
 place=[(0,-1.0,1.52,0),(-1.72,.1,1.32,.42),(1.72,.1,1.32,-.42),(-3.3,1.4,1.26,.74),(3.3,1.4,1.26,-.74)]
 area((-5,-3.5,6),(0,0,1),2,620,(1,.98,.95),5);area((6,1.5,4),(0,0,1.2),1,520,(.3,1,.55),6);area((-6.5,3,3),(0,0,1.2),.7,300,(.6,1,.8),6);area((0,7,6),(0,0,1.5),7,420,(.8,.95,1),1.2)
 # light line on the floor behind
 box('ln',(16,.03,.03),(0,3.6,.02),gre,0,smooth=False)
-cam=camera(46,1.8)
+cam=camera(54 if TALL else 46,1.8)
 def up(t):
     a=TAU*t
     for i,(e,(x,y,z,r)) in enumerate(zip(P,place)):
         k=i*1.25;e.location=(x,y,z+.075*math.sin(a+k));e.rotation_euler=(.03*math.sin(a+k),0,r+.07*math.sin(a+k*.7)+(.0 if i else .16*math.sin(a)))
-    look(cam,(1.25*math.sin(a),-8.0+.3*math.cos(a),1.75+.16*math.cos(a)),(.0,0,1.42));cam.data.dof.focus_distance=(cam.location-P[0].location).length-.05
+    (look(cam,(.8*math.sin(a),-7.6+.25*math.cos(a),1.7+.14*math.cos(a)),(0,0,.82)) if TALL else look(cam,(1.25*math.sin(a),-8.0+.3*math.cos(a),1.75+.16*math.cos(a)),(.0,0,1.42)));cam.data.dof.focus_distance=(cam.location-P[0].location).length-.05
 go('reels',up)

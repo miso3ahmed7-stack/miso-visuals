@@ -1,5 +1,5 @@
 from lib import *
-s=reset(spp=22)
+s=reset()
 R=15;pit=.56
 gm=mat('pin',(.03,.036,.033),.5,.3,bump=22);cap=mat('cap',(.0,.45,.16),.15,.22,(.02,1,.32),.0,coat=.6);chrome=mat('ch',(.82,.86,.84),1,.03);lac=mat('lac',(.0,.36,.12),.1,.12,coat=1);wh=mat('wh',(.78,.82,.79),0,.25,coat=.7)
 lat=lathe('p0',[(.001,-3),(.245,-3),(.245,-.035),(.21,0),(.001,0)],gm,48,axis='Z',sharp=30);lat.rotation_euler=(0,0,0)
@@ -33,5 +33,5 @@ def up(t):
             d=math.hypot(x-p.x,y-p.y);f=math.exp(-(d/(r*1.25))**2);z=z*(1-f)+(-.46+min(.4,.5*d*d/r))*f
             ring=math.exp(-((d-r*1.75)/(.3*r+.12))**2);z+=.34*ring*r;e=max(e,ring*.85+f*.12)
         o.location=(x,y,z);e=max(0,e-.18)*.62;o.color=(0,.85*e,.2*e,1)
-    look(cam,(1.1*math.sin(a),-9.2,6.3+.3*math.cos(a)),(0,.35,.1));cam.data.dof.focus_distance=10.6
+    (look(cam,(.8*math.sin(a),-9.4,8.6+.25*math.cos(a)),(0,.4,-1.75)) if TALL else look(cam,(1.1*math.sin(a),-9.2,6.3+.3*math.cos(a)),(0,.35,.1)));cam.data.dof.focus_distance=10.6
 go('anim',up)

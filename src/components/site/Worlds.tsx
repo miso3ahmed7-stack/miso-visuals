@@ -3,6 +3,9 @@ import { useRef, type CSSProperties } from "react";
 import { FORMATS } from "@/lib/defaults";
 import { clamp, gsap, MOTION_OK, scrollTo, ScrollTrigger, stage, useGSAP } from "./motion";
 
+/** Phones held upright get films composed for them instead of a crop of the wide ones. */
+const UPRIGHT = "(max-width: 860px) and (orientation: portrait)";
+
 /** How each film opens over the last one: through an iris, a wide screen, a phone screen, a keyframe. k is 0–1. */
 const DOORS: Record<string, (k: number, w: number, h: number) => string> = {
   iris: (k, w, h) => `circle(${k * Math.hypot(w, h) * 0.52}px at 50% 50%)`,
@@ -29,6 +32,7 @@ export default function Worlds() {
         const run = (i: number, play: boolean) => {
           const v = clips[i];
           if (!v || play === !v.paused) return;
+          if (play && !v.src) v.src = `/films/${v.dataset.film}${matchMedia(UPRIGHT).matches ? "-tall" : ""}.mp4`;
           if (play) { v.muted = true; v.play().catch(() => {}); } else v.pause();
         };
         const place = (p: number) => {
@@ -84,7 +88,11 @@ export default function Worlds() {
         {FORMATS.map((f) => (
           <div key={f.id} className="world" aria-hidden="true">
             <div className="world-film">
-              <video src={`/films/${f.id}.mp4`} poster={`/films/${f.id}.webp`} muted loop playsInline preload="none" tabIndex={-1} style={{ "--focus": f.focus } as CSSProperties} />
+              <picture>
+                <source media={UPRIGHT} srcSet={`/films/${f.id}-tall.webp`} />
+                <img src={`/films/${f.id}.webp`} alt="" loading="lazy" decoding="async" />
+              </picture>
+              <video data-film={f.id} muted loop playsInline preload="none" tabIndex={-1} onPlaying={(e) => void (e.currentTarget.dataset.on = "")} />
             </div>
           </div>
         ))}

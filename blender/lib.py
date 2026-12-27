@@ -1,7 +1,9 @@
 import bpy,math,sys,os,random
 from mathutils import Vector
 S='./';N=96;TAU=math.tau
-def reset(w=960,h=540,spp=28):
+TALL=os.environ.get('FILM')=='tall';TEST=os.environ.get('TEST')
+def reset(w=0,h=0,spp=0):
+    w,h,spp=(900,1600,13) if TALL else (1920,1080,11)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene;s.render.engine='CYCLES';c=s.cycles
     c.samples=spp;c.use_adaptive_sampling=True;c.adaptive_threshold=.03;c.use_denoising=True;c.denoiser='OPENIMAGEDENOISE'
@@ -9,7 +11,8 @@ def reset(w=960,h=540,spp=28):
     s.render.use_persistent_data=True;s.render.resolution_x=w;s.render.resolution_y=h;s.render.fps=24;s.frame_start=1;s.frame_end=N
     s.view_settings.view_transform='AgX';s.view_settings.look='AgX - Medium High Contrast'
     s.render.use_motion_blur=False
-    wd=bpy.data.worlds.new('w');s.world=wd;wd.use_nodes=True;bg=wd.node_tree.nodes['Background'];bg.inputs[0].default_value=(.006,.009,.008,1);bg.inputs[1].default_value=1
+    if TEST:s.render.resolution_percentage=40
+    wd=bpy.data.worlds.new('w');s.world=wd;wd.use_nodes=True;bg=wd.node_tree.nodes['Background'];bg.inputs[0].default_value=(.0025,.0035,.003,1);bg.inputs[1].default_value=1
     return s
 def mat(name,col=(.5,.5,.5),metal=0,rough=.4,emit=None,power=0,coat=0,trans=0,ior=1.5,film=0,bump=0,aniso=0):
     m=bpy.data.materials.new(name);m.use_nodes=True;n=m.node_tree;b=n.nodes['Principled BSDF'];I=b.inputs
@@ -60,18 +63,25 @@ def area(loc,to,size,power,col=(1,1,1),sy=None,spread=180):
     if sy:l.shape='RECTANGLE';l.size_y=sy
     o=bpy.data.objects.new('a',l);o.location=loc;o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat('-Z','Y').to_euler();bpy.context.scene.collection.objects.link(o);return o
 def camera(lens=50,f=2,sensor=36):
-    c=bpy.data.cameras.new('c');c.lens=lens;c.sensor_width=sensor;o=bpy.data.objects.new('c',c);bpy.context.scene.collection.objects.link(o);bpy.context.scene.camera=o
+    c=bpy.data.cameras.new('c');c.lens=lens;c.sensor_width=sensor;f=f*2.6
+    if TALL:c.sensor_fit='VERTICAL';c.sensor_height=36
+    o=bpy.data.objects.new('c',c);bpy.context.scene.collection.objects.link(o);bpy.context.scene.camera=o
     if f:c.dof.use_dof=True;c.dof.aperture_fstop=f;c.dof.aperture_blades=9
     return o
 def look(o,loc,to,roll=0):
     o.location=loc;q=(Vector(to)-Vector(loc)).to_track_quat('-Z','Y');o.rotation_euler=q.to_euler();
     if roll:o.rotation_euler.rotate_axis('Z',roll)
 def go(name,update):
-    s=bpy.context.scene;a=sys.argv[1:]
-    fr=[int(x) for x in a[0].split(',')] if a and a[0]!='all' else range(1,N+1)
-    if a and a[0]=='all':os.makedirs(S+f'out/{name}',exist_ok=True)
-    if len(a)>1:k,n=map(int,a[1].split('/'));fr=[x for x in fr if x%n==k]
-    for f in fr:
-        p=S+(f'out/{name}/{f:04d}.png' if a and a[0]=='all' else f'{name}_{f}.png')
-        if a and a[0]=='all' and os.path.exists(p):continue
+    # lights shape the objects; the floor only mirrors them, so black stays black
+    s=bpy.context.scene;name+='_tall' if TALL else '_hd'
+    rc=bpy.data.collections.new('lit')
+    for o in s.collection.objects:
+        if o.type in('MESH','FONT','CURVE') and not o.name.startswith('floor'):rc.objects.link(o)
+    for o in s.collection.objects:
+        if o.type=='LIGHT':o.light_linking.receiver_collection=rc
+    a=sys.argv[1:];every=a[0]=='all'
+    if every:os.makedirs(S+f'out/{name}',exist_ok=True)
+    for f in (range(1,N+1,2) if every else [int(x) for x in a[0].split(',')]):
+        p=S+(f'out/{name}/{(f+1)//2:04d}.png' if every else f'{name}_{f}.png')
+        if every and os.path.exists(p):continue
         s.frame_set(f);update((f-1)/N);s.render.filepath=p;bpy.ops.render.render(write_still=True)
