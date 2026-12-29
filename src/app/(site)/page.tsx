@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Atmosphere from "@/components/site/Atmosphere";
-import { TheCut, Viewer } from "@/components/site/Compare";
-import { hasSplit, whatsappUrl } from "@/lib/media";
+import { Viewer } from "@/components/site/Compare";
+import { whatsappUrl } from "@/lib/media";
 import CutTo from "@/components/site/CutTo";
 import EditMark from "@/components/site/EditMark";
 import Guide from "@/components/site/Guide";
@@ -37,6 +37,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const { settings: s, projects, comparisons } = await getSiteContent();
   const ordered = [...projects.filter((p) => p.featured), ...projects.filter((p) => !p.featured)];
+  // A project whose raw take is on record passes through the playhead unfinished on one side and finished on the other.
+  const raws = Object.fromEntries(ordered.flatMap((p) => { const c = p.videoUrl && comparisons.find((x) => x.afterVideoUrl === p.videoUrl && x.beforePosterUrl); return c ? [[p.id, c.beforePosterUrl]] : []; }));
   const links = ["#process", "#services", "#team", "#about", "#contact", ...(projects.length ? ["#work"] : []), ...(comparisons.length ? ["#before-after"] : [])];
   const ld = {
     "@context": "https://schema.org", "@type": "ProfessionalService", name: s.brand, description: s.seo.description, founder: { "@type": "Person", name: s.ownerName, jobTitle: s.role },
@@ -51,10 +53,10 @@ export default async function Page() {
       <div className="motion-hint"><MotionToggle /></div>
       <main>
         <Hero s={s} />
-        <Worlds />
-        <Work projects={ordered} />
+        <Work projects={ordered} raws={raws} />
         <Index projects={ordered} instagramUrl={s.contact.instagramUrl} />
-        {comparisons.length > 0 && <><TheCut item={comparisons.find(hasSplit)} /><Viewer items={comparisons} /></>}
+        {comparisons.length > 0 && <Viewer items={comparisons} />}
+        <Worlds />
         <Services s={s} />
         <Team s={s} />
         <Process steps={s.process} />

@@ -3,19 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { lightCopy, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { FRAMES } from "@/lib/defaults";
-import { clamp, gsap, isPhone, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP, whenIdle } from "./motion";
+import { clamp, gsap, isPhone, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 import Player, { playable } from "./Player";
-import type { Space } from "./space";
 
+/** The stills in public/videos are the frame at three seconds, raw and finished alike: a reel waits on it until it has been cut. */
+const STILL = 3;
 /** Turn of the ring that brings card `i` to the front, measured the short way round. */
 const wrap = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
 
 /**
  * A ring of screens in the dark. It turns by itself, always to the right: each reel is carried to the front, holds there
- * while it plays, and moves on as the next one arrives from the left. A hand can drag it, and scrolling nudges it along.
+ * while it plays, and moves on as the next one arrives from the left. On its way in it passes the playhead: raw on the left
+ * of that line, finished on the right of it. A hand can drag the ring, and scrolling nudges it along.
  * Opening a reel plays it with sound.
  */
-export default function Work({ projects }: { projects: Project[] }) {
+export default function Work({ projects, raws }: { projects: Project[]; /** Still of the raw take, by project id. */ raws: Record<string, string> }) {
   const root = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<Project | null>(null);
@@ -48,6 +50,8 @@ export default function Work({ projects }: { projects: Project[] }) {
         const shades = planes.map((pl) => pl.querySelector<HTMLElement>(".shade")!);
         const caps = [...el.querySelectorAll<HTMLElement>(".work-cap")];
         const clips = planes.map((pl) => pl.querySelector("video"));
+        const raw = planes.map((pl) => pl.querySelector<HTMLElement>(".raw")), rawWas = raw.map(() => -1);
+        const line = el.querySelector<HTMLElement>(".playline")!;
         const rail = el.querySelector<HTMLElement>(".rail")!;
         const bars = [...rail.querySelectorAll<HTMLElement>("button")];
         const phone = isPhone();
@@ -61,8 +65,14 @@ export default function Work({ projects }: { projects: Project[] }) {
         };
         /* The ring: where it stands, a push it is still carrying, and a place it was told to go. */
         const ring = { cur: -0.62, w: 0, to: null as number | null, held: false, wait: false, live: false, g: 0 };
-        const size = { W: 0, H: 0, h: 0 };
-        const measure = () => { size.W = pin.clientWidth; size.H = pin.clientHeight; size.h = planes[0].firstElementChild!.clientHeight; };
+        const size = { W: 0, H: 0, h: 0, w: 0, P: 1200, cut: 0 };
+        const measure = () => {
+          const f = planes[0].firstElementChild as HTMLElement;
+          Object.assign(size, { W: pin.clientWidth, H: pin.clientHeight, h: f.clientHeight, w: f.clientWidth, P: parseFloat(getComputedStyle(pin).perspective) || 1200 });
+          // The playhead stands just before the front reel, measured from the middle of the view.
+          size.cut = -(size.w / 2 + Math.min(26, (size.W - size.w) * 0.09));
+          line.style.left = `${size.W / 2 + size.cut}px`;
+        };
         /** Screens scrolled since the scene was pinned. */
         const into = () => clamp((scrollY - st.start) / innerHeight, -1, 99);
         const lay = () => {
@@ -71,7 +81,14 @@ export default function Work({ projects }: { projects: Project[] }) {
           planes.forEach((pl, i) => {
             const d = wrap(i - ring.cur, n), a = (d / n) * Math.PI * 2 + away * 2.4, s = Math.sin(a), c = Math.cos(a);
             const z = (c - 1) * Rz - away * 1500, o = clamp(g * 3 - (Math.abs(d) / n) * 1.4);
-            pl.style.transform = `translate3d(${(-s * Rx * (1 + away)).toFixed(1)}px,${((c - 1) * up * 0.5).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${(-s * 56).toFixed(2)}deg)`;
+            const x = -s * Rx * (1 + away), ry = -s * 56;
+            pl.style.transform = `translate3d(${x.toFixed(1)}px,${((c - 1) * up * 0.5).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg)`;
+            if (raw[i] && Math.abs(d) < 3) {
+              // Where the playhead crosses this turned, distant screen: solve its perspective for the point under the line.
+              const t = (ry * Math.PI) / 180, on = (size.cut * (size.P - z) - x * size.P) / (size.P * Math.cos(t) - size.cut * Math.sin(t));
+              const cut = Math.round(clamp(on / size.w + 0.5) * 1000) / 10;
+              if (cut !== rawWas[i]) { rawWas[i] = cut; raw[i]!.style.clipPath = `inset(0 ${(100 - cut).toFixed(1)}% 0 0)`; raw[i]!.style.visibility = cut > 0 ? "visible" : "hidden"; }
+            }
             pl.style.opacity = o.toFixed(3);
             pl.style.visibility = o < 0.01 ? "hidden" : "visible";
             pl.style.zIndex = String(100 + Math.round(c * 50));
@@ -81,7 +98,9 @@ export default function Work({ projects }: { projects: Project[] }) {
             // The one in front plays; on a wide screen its neighbours do too. The next is fetched before its turn.
             const v = clips[i];
             if (v && ring.live && d > -0.5 && d < 1.2 && v.preload === "none") v.preload = "auto";
-            run(i, ring.live && reels.open < 0 && Math.abs(d) < (phone ? 0.55 : 1.3));
+            // It plays once the playhead has passed it, and returns to its still when it has gone round the back.
+            run(i, ring.live && reels.open < 0 && d < 0.05 && d > (phone ? -0.55 : -1.3));
+            if (v && d < -2 && v.currentTime > STILL && v.duration > STILL && Math.abs(v.currentTime - STILL) > 0.05) v.currentTime = STILL;
           });
           const now = ring.live ? ((Math.round(ring.cur) % n) + n) % n : -1;
           if (now !== lead) {
@@ -96,6 +115,8 @@ export default function Work({ projects }: { projects: Project[] }) {
             cap.style.opacity = on ? clamp(1.5 - Math.abs(off) * 3.6).toFixed(3) : "0";
             if (on) cap.style.transform = `translate3d(${(off * 90).toFixed(1)}px,0,0)`;
           });
+          line.style.opacity = String(clamp(g * 3 - 1.6));
+          line.style.transform = `scaleY(${clamp(g * 2 - 0.6).toFixed(3)})`;
           rail.style.opacity = String(clamp(g * 3 - 2));
           rail.style.visibility = ring.live ? "visible" : "hidden";
         };
@@ -172,43 +193,12 @@ export default function Work({ projects }: { projects: Project[] }) {
         pin.addEventListener("pointerover", over);
         pin.addEventListener("pointerleave", leave);
         pin.addEventListener("dragstart", (e) => e.preventDefault());
-        // The room behind the films: prints fly in around the title, the camera passes through them, tools keep falling at the back.
-        const look = { x: 0, y: 0, tx: 0, ty: 0 };
-        let space: Space | null = null, gone = false, near = false, arrive = 0, cur3 = -2;
-        // Built two screens before it is needed, so arriving here costs nothing.
-        let asked = isPhone(); // there the prints are plain images, moved by the compositor
-        const build = () => {
-          if (asked) return;
-          asked = true;
-          void import("./space").then((m) => whenIdle(() => {
-            if (gone) return;
-            try {
-              const s = m.getSpace();
-              if (!near) s.work(pin, { arrive: 0.02, dive: 0, cur: -2, px: 0, py: 0 }, performance.now());
-              space = s;
-            } catch {} // no WebGL: the title and the films stand on their own
-          })).catch(() => {});
-        };
-        const fetch3 = ScrollTrigger.create({ trigger: el, start: "top 320%", once: true, onEnter: build });
+        let near = false;
         const seen3 = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; } });
-        const aim = (e: PointerEvent) => { look.tx = (e.clientX / innerWidth) * 2 - 1; look.ty = (e.clientY / innerHeight) * 2 - 1; };
-        const tick = () => {
-          turn();
-          if (!near || !space || reels.open >= 0) return;
-          const c = -1.75 + clamp(into(), 0, 1.15) * 1.7 + (ring.live ? (ring.cur + 0.62) * 0.25 : 0), rise = clamp(1 - el.getBoundingClientRect().top / innerHeight);
-          cur3 += (c - cur3) * 0.2;
-          arrive += (rise * 0.5 + clamp((cur3 + 1.75) / 0.42) * 0.55 - arrive) * 0.12;
-          look.x += (look.tx - look.x) * 0.05;
-          look.y += (look.ty - look.y) * 0.05;
-          space.work(pin, { arrive, dive: clamp((cur3 + 1) / 0.72), cur: cur3, px: look.x, py: look.y }, performance.now());
-        };
-        if (asked) {
-          const prints = [...head.querySelectorAll<HTMLElement>(".print-fly")];
-          const come = gsap.timeline({ defaults: { ease: "power3.out", duration: 1 }, scrollTrigger: { trigger: el, start: "top 80%", end: "top -12%", scrub: 0.4 } });
-          prints.forEach((m, i) => come.fromTo(m, { xPercent: [-260, 260, 0][i % 3], yPercent: i % 3 === 2 ? -260 : 0, rotationY: [-80, 80, 0][i % 3], rotationX: i % 3 === 2 ? 70 : 0, transformPerspective: 900 }, { xPercent: 0, yPercent: 0, rotationY: [14, -14, 0][i % 3], rotationX: 0 }, i * 0.09));
-        }
-        gsap.ticker.add(tick);
-        addEventListener("pointermove", aim, { passive: true });
+        const prints = [...head.querySelectorAll<HTMLElement>(".print-fly")];
+        const come = gsap.timeline({ defaults: { ease: "power3.out", duration: 1 }, scrollTrigger: { trigger: el, start: "top 80%", end: "top -12%", scrub: 0.4 } });
+        prints.forEach((m, i) => come.fromTo(m, { xPercent: [-260, 260, 0][i % 3], yPercent: i % 3 === 2 ? -260 : 0, rotationY: [-80, 80, 0][i % 3], rotationX: i % 3 === 2 ? 70 : 0, transformPerspective: 900 }, { xPercent: 0, yPercent: 0, rotationY: [14, -14, 0][i % 3], rotationX: 0 }, i * 0.09));
+        gsap.ticker.add(turn);
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: () => { measure(); lay(); } });
         measure();
         title(into());
@@ -251,12 +241,10 @@ export default function Work({ projects }: { projects: Project[] }) {
           reels.cur = -9;
           clips.forEach((_, i) => run(i, false));
           st.kill();
-          gone = true;
-          fetch3.kill();
           seen3.kill();
-          gsap.ticker.remove(tick);
-          removeEventListener("pointermove", aim);
-          [head, rail, ...planes, ...caps, ...shades].forEach((n) => n.removeAttribute("style"));
+          gsap.ticker.remove(turn);
+          come.kill();
+          [head, rail, line, ...planes, ...caps, ...shades, ...raw.filter((r) => !!r)].forEach((n) => n.removeAttribute("style"));
         };
       });
     },
@@ -286,6 +274,8 @@ export default function Work({ projects }: { projects: Project[] }) {
             <article key={`${p.id}-${i}`} className="plane" aria-label={copy ? undefined : p.title} aria-hidden={copy || undefined} data-copy={copy || undefined}>
               <button type="button" className="frame" data-tilt="" data-say={playable(p) ? "Play" : undefined} tabIndex={copy ? -1 : undefined} onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
                 <Cover p={p} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {raws[p.id] && <img className="raw" src={raws[p.id]} alt="" loading="lazy" decoding="async" />}
                 <span className="shade" aria-hidden="true" />
                 {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>{parseVideo(p.videoUrl)?.kind === "file" ? "Play with sound" : "Play"}</span>}
               </button>
@@ -293,6 +283,7 @@ export default function Work({ projects }: { projects: Project[] }) {
             </article>
           );
         })}
+        <span className="playline" aria-hidden="true"><svg viewBox="0 0 24 30"><path d="M2 0h20a2 2 0 0 1 2 2v15L12 30 0 17V2a2 2 0 0 1 2-2z" /></svg></span>
         <ol className="rail" aria-label="Videos">
           {projects.map((p, i) => <li key={p.id}><button type="button" onClick={() => reels.go(i)} aria-label={`Go to ${p.title}, ${i + 1} of ${total}`}><i /></button></li>)}
         </ol>

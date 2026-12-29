@@ -18,6 +18,7 @@ export default function Nav({ brand, links, whatsapp }: { brand: string; links: 
     let raf = 0, y = scrollY;
     const paint = () => {
       raf = 0;
+      head.current!.dataset.top = String(scrollY < innerHeight * 0.3);
       // The bar steps aside while reading on, and returns as soon as the page moves back.
       if (Math.abs(scrollY - y) > 6) { head.current!.dataset.away = String(scrollY > y && scrollY > innerHeight * 0.6); y = scrollY; }
       const p = Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
@@ -37,7 +38,7 @@ export default function Nav({ brand, links, whatsapp }: { brand: string; links: 
   };
   return (
     <>
-      <header ref={head} className="nav">
+      <header ref={head} className="nav" data-top="true">
         <a href="#top" className="nav-brand">{brand}</a>
         <nav aria-label="Main">{shown.slice(0, -1).map(([h, l]) => <a key={h} href={h}>{l}</a>)}</nav>
         <a className="nav-wa" data-magnet="" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Message on WhatsApp"><WhatsAppIcon /></a>

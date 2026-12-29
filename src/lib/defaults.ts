@@ -6,9 +6,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   role: "VIDEO EDITOR & MOTION DESIGNER",
   hero: {
     eyebrow: "Portfolio — Edit / Motion / Story",
-    statementLine1: "BEYOND THE FRAME.",
-    statementLine2: "BEYOND THE ORDINARY.",
-    subtitle: "Video editing, motion design and VFX for brands and creators. One team, from the first idea to the final export.",
+    statementLine1: "The edit is",
+    statementLine2: "everything.",
+    subtitle: "Video editing, motion design and VFX for brands and creators.",
   },
   intro: {
     label: "The Cut",

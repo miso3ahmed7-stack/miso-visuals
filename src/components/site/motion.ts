@@ -30,6 +30,9 @@ export const stage = {
   covered: false,
 };
 
+/** The playhead of the opening: where it stands across the view (percent) and how far the camera has walked in (0-1). */
+export const cutline = { x: 50, walk: 0 };
+
 /** The run of videos, shared by the ring that shows them and the guide that walks visitors through them. */
 export const reels = {
   /** How far the ring has turned, in cards: it only grows, so take it modulo the number of videos. -9 while it is away. */

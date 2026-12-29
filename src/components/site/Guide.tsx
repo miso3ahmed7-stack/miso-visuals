@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { makeFilmed } from "./guide-film";
 import type { Actor, Pose } from "./guide-scene";
-import { clamp, gsap, isPhone, reducedMotion, reels, scrollTo, ScrollTrigger, whenIdle } from "./motion";
+import { clamp, cutline, gsap, isPhone, reducedMotion, reels, scrollTo, ScrollTrigger, whenIdle } from "./motion";
 
 const HIDE = "mv:guide-off";
 const WAYS: [string, string][] = [["#work", "See the work"], ["#before-after", "Before & After"], ["#contact", "Start a project"]];
@@ -16,8 +16,8 @@ type Stop = {
 };
 
 /**
- * The robot director who shows visitors around, from the first screen to the last. It greets them, wheels each reel onto
- * the stage, pushes the before/after blade and the playhead in whichever direction the page moves, and points at what
+ * The robot director who shows visitors around, from the first screen to the last. It pushes the playhead
+ * of the opening, wheels each reel onto the stage, runs the timeline in whichever direction the page moves, and points at what
  * matters everywhere else. Pressing it asks where to go. Phones get it filmed in advance; larger screens swap to the live one.
  */
 export default function Guide() {
@@ -38,7 +38,7 @@ export default function Guide() {
     const text = talk.querySelector("p")!;
     const $ = (s: string) => document.querySelector<HTMLElement>(s);
     const box = (s: string) => $(s)?.getBoundingClientRect();
-    const blocks = [".hero", ".worlds", ".work", ".index", ".thecut", ".viewer", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
+    const blocks = [".hero", ".intro-in", ".work", ".index", ".viewer", ".worlds", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
       .map((s) => [s, $(s)] as const).filter((b): b is readonly [string, HTMLElement] => !!b[1]);
     const frames = [...document.querySelectorAll<HTMLElement>(".plane .frame")];
     let actor: Actor | undefined, live: Actor | undefined, swap = false, dead = false;
@@ -50,7 +50,7 @@ export default function Guide() {
       io.disconnect();
       void import("./guide-scene").then((m) => whenIdle(() => { try { if (!dead && canvas.current) { live = m.makeActor(canvas.current); swap = true; } } catch {} })).catch(() => {});
     }, { rootMargin: "120% 0px" });
-    if (!isPhone()) ["#work", "#index", "#before-after", ".viewer", "#process"].forEach((q) => { const n = $(q); if (n) io.observe(n); });
+    if (!isPhone()) ["#work", "#index", ".viewer", "#process"].forEach((q) => { const n = $(q); if (n) io.observe(n); });
 
     let W = innerWidth, H = innerHeight, R = 75, small = W < 861;
     let tops: number[] = [];
@@ -64,6 +64,8 @@ export default function Guide() {
     const unit = (k = 1) => (R * k) / 1.3, arm = (k = 1) => unit(k) * 0.6 * Math.sin(1.35);
     /** Page movement: signed px per second, and which way it has settled (0 when still). */
     const page = { y: scrollY, v: 0, way: 0, still: 0, facing: 1, track: 0, slide: 0 };
+    /** The playhead: signed px per second, and which side of it the guide pushes from (1 is the right). */
+    const cut = { x: 50, v: 0, way: 1 };
     /** What is being presented, and since when: it introduces a video, then offers the next. */
     const show = { id: "", at: 0 };
     const held = (id: string, now: number) => {
@@ -87,9 +89,14 @@ export default function Guide() {
       const line = (s: string, k: number) => { const b = box(s)!; return { x: b.left + b.width * (small ? 0.72 : 0.5), y: on(b.top + 2, k), s: k, pose: "wave" as const, ride: true, look: [-0.2, 0] as [number, number] }; };
       switch (at) {
         case ".hero": {
-          // It stands on the green line of the name.
-          if (scrollY > H * 0.12) return { ...dock, x: small ? dock.x : R * 0.9, key: "hero", pose: "vibe", look: [small ? -0.5 : 0.5, 0.1] };
-          return { ...line(".kin-bar", small ? 0.62 : 0.86), key: "hi", side: small ? "left" : "right", lift: small ? 18 : 0, say: small ? "Hi! Tap me to get around." : "Hi, I'm your guide. Press me to get around." };
+          // Behind the playhead, pushing it whichever way it goes: a hand drags it, or the page runs it across.
+          const to = cut.way, k = small ? 1.04 : 0.95, x = (cutline.x / 100) * W, want = x + to * arm(k), at = clamp(want, R * 0.5, W - R * 0.5), on_ = Math.abs(want - at) < R * 0.14;
+          const floor = small ? H * (0.8465 + 0.13 * cutline.walk) : H - 12;
+          return {
+            x: at, y: on(floor, k), s: k, key: `cut${to}`, ride: true, leap: true, side: to > 0 ? "right" : "left", look: [-to * 0.9, on_ ? 0 : -0.2], pace: Math.min(1400, Math.abs(cut.v)),
+            ...(on_ ? { pose: "push" as const, yaw: -to * 1.35 } : { pose: "point" as const, dir: [-to, 0.2] as [number, number] }),
+            say: to > 0 && cutline.walk < 0.05 ? "Drag the line. Raw on the left, finished on the right." : undefined,
+          };
         }
         case ".worlds": return { ...dock, y: Math.min(dock.y, on(box(".world-tabs")!.top - (small ? 2 : -6), size)), key: "worlds", pose: "point", dir: [-1, 0.22], look: [-0.8, -0.3] };
         case ".work": {
@@ -113,16 +120,6 @@ export default function Guide() {
           const left = reels.titles.map((_, i) => i).filter((i) => !reels.seen.has(i)), foot = box(".index-more")!;
           if (small || !left.length || foot.top > H * 0.8) return { ...dock, x: small ? dock.x : W * 0.68, key: "list", pose: "vibe", look: [-0.4, 0] };
           return { x: W - R * 1.3, y: on(foot.bottom, 0.85), s: 0.85, pose: "wave", key: "index", say: `${left.length === 1 ? reels.titles[left[0]] : `${left.length} videos`} still to see.`, act: { label: "Show me", run: () => reels.go(left[0]) }, look: [-0.4, 0] };
-        }
-        case ".thecut": {
-          // Always behind the blade, pushing it the way the page moves. Scroll back and it hops over to push back.
-          const x = (parseFloat($(".thecut")!.style.getPropertyValue("--x") || "50") / 100) * W, to = page.facing;
-          const want = x + to * arm(), at = clamp(want, R * 0.5, W - R * 0.5), on_ = Math.abs(want - at) < R * 0.12;
-          return {
-            x: at, y: on(small ? H * 0.93 - W * 0.155 : H - 10), key: `blade${to}`, ride: true, leap: true, side: to > 0 ? "right" : "left", look: [-to * 0.9, on_ ? 0 : -0.2],
-            ...(on_ ? { pose: "push" as const, yaw: -to * 1.35 } : { pose: "point" as const, dir: [-to, 0.2] as [number, number] }),
-            say: to > 0 ? (small ? "Raw on the left, finished on the right." : "Raw take on the left, finished edit on the right.") : undefined,
-          };
         }
         case ".viewer": {
           const m = box(".monitor")!, picks = [...document.querySelectorAll<HTMLElement>(".picker button")], i = picks.findIndex((q) => q.ariaPressed === "true");
@@ -208,6 +205,9 @@ export default function Guide() {
       const track = box(".track")?.left ?? 0;
       page.slide += ((track - page.track) / Math.max(dt, 0.008) - page.slide) * Math.min(1, dt * 14);
       page.track = track;
+      cut.v += ((((cutline.x - cut.x) / 100) * W) / Math.max(dt, 0.008) - cut.v) * Math.min(1, dt * 12);
+      cut.x = cutline.x;
+      if (Math.abs(cut.v) > 60) cut.way = cut.v < 0 ? 1 : -1;
       const stop = actor || live ? plan(now) : null;
       el.dataset.on = String(!!stop);
       el.dataset.through = String(!!stop && small && /form|contact/.test(stop.key)); // never between a thumb and the form

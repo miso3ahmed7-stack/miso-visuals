@@ -8,10 +8,10 @@ type Clip = "idle" | "wave" | "vibe" | "left" | "right" | "down" | "jump" | "pus
 /** Frames, frames per second, columns, and where the trimmed picture sits in the 480 px square it was filmed in. */
 const REEL: Record<Clip, [n: number, fps: number, cols: number, x: number, y: number, w: number, h: number]> = {
   idle: [30, 12, 9, 154, 26, 171, 431],
-  wave: [18, 24, 6, 164, 28, 223, 430],
+  wave: [35, 24, 9, 164, 27, 223, 431],
   vibe: [34, 24, 8, 110, 31, 249, 427],
-  left: [31, 24, 8, 60, 29, 267, 429],
-  right: [31, 24, 8, 153, 28, 267, 432],
+  left: [30, 24, 7, 59, 27, 268, 431],
+  right: [30, 24, 7, 153, 26, 268, 434],
   down: [30, 24, 8, 127, 27, 205, 430],
   jump: [1, 24, 2, 99, 21, 282, 384],
   pushr: [15, 24, 5, 85, 56, 254, 397],

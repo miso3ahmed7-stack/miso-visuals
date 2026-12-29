@@ -4,7 +4,6 @@ import {
   TextureLoader, WebGLRenderer,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { FRAMES } from "@/lib/defaults";
 
 /** Where something is: pixels from the centre of the view, y up, z towards the viewer. h is its height on screen at z = 0. */
 export type Pose = { x: number; y: number; z?: number; h: number; rx?: number; ry?: number; rz?: number; a?: number; /** Width compared with 9:16, cropping the picture. */ wide?: number; glow?: number };
@@ -17,7 +16,6 @@ export type Room = { scene: Scene; world: Group; tools: Tools };
 const CAPTURE = process.env.NEXT_PUBLIC_CAPTURE === "1";
 const FOV = 32;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const out = (u: number) => (u >= 1 ? 1 : 1 - 2 ** (-10 * u));
 
 /**
  * The deep space behind the page. One WebGL canvas is shared by the scenes that need it and moves to whichever is on
@@ -203,37 +201,7 @@ function makeSpace() {
     gl.render(r.scene, cam);
   };
 
-  /* The opening of the work: films arrive from both sides and from above, hang around the title, and the camera flies through them. */
-  let hall: { room: Room; pics: { p: Pic; at: number[]; from: "l" | "r" | "t" }[] } | null = null;
-  const SPOTS: [number, number, number, "l" | "r" | "t"][] = [
-    [-0.42, 0.1, 0, "l"], [0.43, -0.07, 0.05, "r"], [-0.1, 0.46, -0.45, "t"], [0.36, 0.33, -0.2, "r"], [-0.35, -0.34, 0.08, "l"], [0.14, 0.5, -0.95, "t"],
-    [-0.57, -0.13, -0.6, "l"], [0.55, -0.34, -0.5, "r"], [-0.33, 0.44, -0.75, "t"], [0.24, -0.46, -0.65, "r"], [-0.68, 0.34, -1.15, "l"], [0.7, 0.24, -1.15, "r"], [-0.05, -0.5, -0.5, "l"], [0.46, 0.62, -1.1, "t"],
-  ];
-  const work = (host: HTMLElement, s: { arrive: number; dive: number; cur: number; px: number; py: number }, now: number) => {
-    attach(host);
-    if (!hall) {
-      const r = room(false);
-      hall = { room: r, pics: SPOTS.slice(0, small ? 10 : 14).map(([x, y, z, from], i) => ({ p: pic(r.world, picture(FRAMES[i % FRAMES.length]), "#1fff7a"), at: [x, y, z], from })) };
-    }
-    const D = depth(), { room: r, pics } = hall, tall = H * (small ? 0.2 : 0.34);
-    pics.forEach(({ p, at: [x, y, z], from }, i) => {
-      const u = clamp((s.arrive - i * 0.035) / 0.55), k = out(u), away = 1 - k;
-      const dive = s.dive ** 1.5, Z = z * H + dive * H * 3.4 - away * H * 0.5;
-      const near = clamp((D * 0.86 - Z) / (D * 0.3));
-      p.set({
-        x: x * W * (small ? 1.02 : 1) * (1 + dive * 0.35) + (from === "l" ? -1 : from === "r" ? 1 : 0) * away * W * 0.95,
-        y: y * H * (small ? 0.86 : 0.82) * (1 + dive * 0.3) + (from === "t" ? away * H * 1.15 : 0) + Math.sin(now / 1900 + i * 1.3) * H * 0.008,
-        z: Z, h: tall,
-        ry: -x * 0.75 + (from === "l" ? -1.5 : from === "r" ? 1.5 : 0) * away, rx: y * 0.35 + (from === "t" ? 1.5 * away : 0), rz: Math.sin(i * 2.4) * 0.06 + away * 0.25 * (i % 2 ? 1 : -1),
-        a: clamp(u * 5) * near, glow: 0.07,
-      });
-    });
-    r.world.rotation.set(s.py * 0.03, s.px * 0.05, 0);
-    r.tools(now, s.cur * 0.22, 0, clamp((s.cur + 0.7) * 2.5));
-    render(r, now);
-  };
-
-  return { attach, render, room, pic, picture, work, sheet, depth, size: () => [W, H] as const };
+  return { attach, render, room, pic, picture, sheet, depth, size: () => [W, H] as const };
 }
 export type Space = ReturnType<typeof makeSpace>;
 let made: Space | null = null;

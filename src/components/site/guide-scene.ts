@@ -1,7 +1,7 @@
 import {
-  ACESFilmicToneMapping, BoxGeometry, type BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight,
+  ACESFilmicToneMapping, BoxGeometry, type BufferGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, DirectionalLight,
   DoubleSide, ExtrudeGeometry, Group, LatheGeometry, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D,
-  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, RingGeometry, Scene, Shape, SphereGeometry, SRGBColorSpace,
+  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, Shape, SphereGeometry, SRGBColorSpace,
   TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -38,7 +38,7 @@ type Joints = typeof REST;
 const KEYS = Object.keys(REST) as (keyof Joints)[];
 
 /**
- * The guide: a film-set robot. Its head is a cinema camera with a matte box for an eyebrow, it wears an
+ * The guide: a cutting-room robot. Its head is an edit monitor with a pause sign for eyes, it wears an
  * editor's headphones, and it moves with inverse kinematics: feet plant on the floor, palms land on whatever
  * it pushes. Built from code, so there is no model file to download.
  */
@@ -98,7 +98,6 @@ export function makeActor(canvas: HTMLCanvasElement): Actor {
   const steel = new MeshStandardMaterial({ color: "#dfe8e4", metalness: 1, roughness: 0.24 });
   const lit = (c: string, k = 1) => { const m = new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k) }); m.toneMapped = false; return m; };
   const neon = lit("#1fff7a");
-  const void_ = lit("#010302");
 
   /* Geometry is gathered per joint and material, then merged, so the whole body is a few dozen draws. */
   const bins = new Map<Object3D, Map<Material, BufferGeometry[]>>();
@@ -197,87 +196,33 @@ export function makeActor(canvas: HTMLCanvasElement): Actor {
   };
   decal(chest, label(256, 96, "MISO", 74), 0.2, 0.075, 0, 0.31, -0.225, Math.PI);
 
-  /* Head: camera body, rails, lens, matte box, headphones. */
+  /* Head: an edit monitor. Its eyes are a pause sign, its mouth is a waveform, and it wears the editor's headphones. */
   const head = joint(chest, 0, 0.6);
   head.scale.setScalar(1.12);
-  add(head, box(0.4, 0.31, 0.3, 0.045), shell, [0, 0.17, -0.03]);
-  add(head, box(0.34, 0.255, 0.05, 0.03), dark, [0, 0.17, 0.115]);
-  add(head, box(0.3, 0.025, 0.22, 0.01), dark, [0, 0.33, -0.03]);
-  for (let i = 0; i < 5; i++) add(head, box(0.02, 0.012, 0.2, 0.004), rubber, [-0.1 + i * 0.05, 0.344, -0.03]); // cooling fins
-  add(head, box(0.26, 0.19, 0.03, 0.02), dark, [0, 0.17, -0.19]);
-  for (let i = 0; i < 5; i++) add(head, box(0.18, 0.01, 0.012, 0.004), rubber, [0, 0.11 + i * 0.03, -0.207]);
+  add(head, box(0.43, 0.315, 0.075, 0.032), shell, [0, 0.18, 0.055]);
+  add(head, box(0.3, 0.22, 0.13, 0.04), dark, [0, 0.18, -0.03]);
+  for (let i = 0; i < 6; i++) add(head, box(0.19, 0.009, 0.012, 0.004), rubber, [0, 0.12 + i * 0.024, -0.098]);
+  add(head, tube(0.05, 0.05, 0.062, 32), steel, [0, 0.0, -0.01]);
+  add(head, box(0.405, 0.29, 0.012, 0.022), rubber, [0, 0.18, 0.09]);
+  const glass = new MeshPhysicalMaterial({ color: "#020604", metalness: 0, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 });
+  add(head, box(0.378, 0.262, 0.01, 0.014), glass, [0, 0.18, 0.096]);
+  // A hairline of light around the picture, and the timeline along its foot
   for (const s of [-1, 1]) {
-    bolt(head, s * 0.145, 0.27, 0.142);
-    bolt(head, s * 0.145, 0.07, 0.142);
-    add(head, tube(0.012, 0.2, 0.012, 12), steel, [s * 0.075, 0.035, 0.12], [H, 0, 0]); // lens rails
+    add(head, box(0.352, 0.0028, 0.002, 0.001), neon, [0, 0.18 + s * 0.118, 0.1025]);
+    add(head, box(0.0028, 0.236, 0.002, 0.001), neon, [s * 0.176, 0.18, 0.1025]);
   }
-  const lens = joint(head, 0, 0.195, 0.14);
-  add(lens, tube(0.108, 0.07, 0.118, 48), dark, [0, 0, 0.035], [H, 0, 0]);
-  add(lens, tube(0.122, 0.05, 0.122, 48), rubber, [0, 0, 0.085], [H, 0, 0]);
-  for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; add(lens, new BoxGeometry(0.009, 0.012, 0.044), dark, [Math.cos(a) * 0.124, Math.sin(a) * 0.124, 0.085], [0, 0, a]); } // focus gear
-  add(lens, new TorusGeometry(0.113, 0.006, 8, 48), neon, [0, 0, 0.115]);
-  add(lens, new CylinderGeometry(0.128, 0.116, 0.05, 48, 1, true), steel, [0, 0, 0.142], [H, 0, 0]);
-  add(lens, new TorusGeometry(0.125, 0.009, 10, 48), steel, [0, 0, 0.166]);
-  add(lens, new RingGeometry(0.09, 0.124, 48), void_, [0, 0, 0.135]);
-  add(lens, new CircleGeometry(0.1, 48), void_, [0, 0, 0.12]);
-  // The iris: lit ring, aperture blades, two catch-lights
-  const irisMap = paint(256, 256, (c) => {
-    c.translate(128, 128);
-    const g = c.createRadialGradient(0, 0, 40, 0, 0, 126);
-    g.addColorStop(0, "#04451f"); g.addColorStop(0.45, "#0fbf55"); g.addColorStop(0.78, "#5dffa0"); g.addColorStop(0.92, "#1fff7a"); g.addColorStop(1, "#032a13");
-    c.fillStyle = g;
-    c.beginPath(); c.arc(0, 0, 126, 0, 7); c.fill();
-    for (let i = 0; i < 90; i++) { c.rotate((Math.PI * 2) / 90); c.fillStyle = `rgba(1,20,9,${0.12 + rnd() * 0.35})`; c.fillRect(56, -0.8, 46 + rnd() * 14, 1.6); }
-    c.fillStyle = "#010302";
-    c.beginPath();
-    for (let i = 0; i < 9; i++) c.lineTo(Math.cos((i / 9) * Math.PI * 2) * 60, Math.sin((i / 9) * Math.PI * 2) * 60);
-    c.fill();
-  });
-  irisMap.colorSpace = SRGBColorSpace;
-  const irisMat = new MeshBasicMaterial({ map: irisMap, transparent: true });
-  irisMat.toneMapped = false;
-  const iris = joint(lens, 0, 0, 0.128);
-  iris.add(new Mesh(new CircleGeometry(0.084, 48), irisMat));
-  add(iris, new CircleGeometry(0.017, 20), lit("#ffffff"), [-0.03, 0.034, 0.004]);
-  add(iris, new CircleGeometry(0.007, 14), lit("#c9ffe0"), [0.026, -0.028, 0.004]);
-  // Coated front element, with the lids sliding behind it
-  const LID = 0.099, ROWS = 14;
-  const lids = [1, -1].map((s) => {
-    const g = new PlaneGeometry(1, 1, 1, ROWS);
-    const mesh = new Mesh(g, dark);
-    mesh.position.z = 0.137;
-    const edge = new Mesh(new BoxGeometry(1, 0.007, 0.003), neon);
-    edge.position.z = 0.139;
-    lens.add(mesh, edge);
-    /** Close to a height: rows of vertices fill the round opening from its rim down (or up) to there. */
-    return (to: number) => {
-      const at = g.attributes.position;
-      for (let i = 0; i <= ROWS; i++) {
-        const y = LID + (to - LID) * (i / ROWS), x = Math.sqrt(Math.max(0, LID * LID - y * y));
-        const row = s > 0 ? i : ROWS - i;
-        at.setXY(row * 2, -x, y * s);
-        at.setXY(row * 2 + 1, x, y * s);
-      }
-      at.needsUpdate = true;
-      edge.position.y = to * s;
-      edge.scale.x = Math.max(0.001, 2 * Math.sqrt(Math.max(0, LID * LID - to * to)));
-    };
-  });
-  const coat = new MeshPhysicalMaterial({ color: "#06130c", metalness: 0, roughness: 0.03, transparent: true, opacity: 0.2, clearcoat: 1, clearcoatRoughness: 0, iridescence: 1, iridescenceIOR: 1.7, specularIntensity: 1 });
-  const front = new Mesh(new SphereGeometry(0.2, 40, 16, 0, Math.PI * 2, 0, 0.66), coat);
-  front.rotation.x = H;
-  front.position.z = 0.012;
-  lens.add(front);
-  // Matte-box flag: the eyebrow
-  const flag = joint(head, 0, 0.335, 0.2);
-  add(flag, box(0.29, 0.012, 0.15, 0.005), dark, [0, 0, 0.07]);
-  add(flag, box(0.29, 0.016, 0.01, 0.004), neon, [0, 0, 0.146]);
-  add(flag, tube(0.011, 0.31, 0.011, 12), steel, [0, 0, 0], [0, 0, H]);
-  // Level meter under the lens: it talks
-  const meter = [...Array(7)].map((_, i) => {
-    const x = (i - 3) * 0.022;
-    const bar = new Mesh(new BoxGeometry(0.013, 0.03, 0.008), neon);
-    bar.position.set(x, 0.052 + x * x * 3.4, 0.146);
+  const iris = joint(head, 0, 0.212, 0.1035);
+  for (const s of [-1, 1]) add(iris, box(0.036, 0.098, 0.004, 0.012), lit("#7dffb2"), [s * 0.054, 0, 0]);
+  /** 0 is shut, 1 is open. */
+  const lid = (to: number) => { iris.scale.y *= Math.max(0.07, Math.min(1.15, to)); };
+  // Work light clipped to the top edge: the eyebrow
+  const flag = joint(head, 0, 0.348, 0.07);
+  add(flag, box(0.2, 0.014, 0.034, 0.006), dark, [0, 0, 0.012]);
+  add(flag, box(0.18, 0.005, 0.02, 0.002), neon, [0, -0.008, 0.014]);
+  // The waveform under the eyes: it talks
+  const meter = [...Array(11)].map((_, i) => {
+    const bar = new Mesh(new BoxGeometry(0.0095, 0.034, 0.003), neon);
+    bar.position.set((i - 5) * 0.0215, 0.106, 0.1035);
     head.add(bar);
     return bar;
   });
@@ -289,8 +234,8 @@ export function makeActor(canvas: HTMLCanvasElement): Actor {
     add(head, box(0.014, 0.16, 0.035, 0.006), steel, [s * 0.262, 0.31, -0.03], [0, 0, s * 0.12]);
   }
   add(head, new TorusGeometry(0.255, 0.024, 10, 44, Math.PI), rubber, [0, 0.215, -0.03], [0, 0, 0], [1, 0.95, 1.4]);
-  const tally = joint(head, 0.145, 0.225, 0.146);
-  add(tally, tube(0.013, 0.012, 0.013, 16), lit("#ff3b30"), [0, 0, 0], [H, 0, 0]);
+  const tally = joint(head, 0.158, 0.279, 0.1035);
+  add(tally, tube(0.0085, 0.003, 0.0085, 16), lit("#ff3b30"), [0, 0, 0], [H, 0, 0]);
 
   type Limb = { base: Group; mid: Group; end: Group; a: number; b: number; pole: Vector3; back: boolean };
   type Hand = { palm: Group; index: Group[]; rest: Group[] };
@@ -549,17 +494,15 @@ export function makeActor(canvas: HTMLCanvasElement): Actor {
       // The head finds its subject whatever the body is doing.
       const turned_ = j.yaw + j.twist, face = Math.max(-1.25, Math.min(1.25, lookX * 0.9 - turned_));
       head.rotation.set(lookY * 0.42 + j.nod - (j.lean + j.bend) * 0.75, face, -j.roll * 0.3 + face * 0.05);
-      iris.position.x = lookX * 0.014 + gaze * 0.05;
-      iris.position.y = -lookY * 0.012;
+      iris.position.x = lookX * 0.045 + gaze * 0.09;
+      iris.position.y = 0.212 - lookY * 0.016;
       iris.scale.setScalar(1 + (f.talking ? 0.05 : 0) + (j.open - 1) * 0.2);
       if (f.now > blink + 170) blink = f.now + 1900 + (f.now % 2600);
       const shut = f.now > blink ? 1 - Math.abs((f.now - blink) / 85 - 1) : 0;
-      const lid = Math.max(shut, Math.max(0, 1 - j.open) * 0.9);
-      lids[0](0.086 - lid * 0.086);
-      lids[1](0.096 - Math.max(shut, lid * 0.5) * 0.096);
+      lid(1 - Math.max(shut, Math.max(0, 1 - j.open) * 0.9));
       flag.rotation.x = -0.12 - j.brow * 0.9 + shut * 0.12;
       meter.forEach((m, i) => {
-        const say = f.talking ? 0.5 + Math.abs(Math.sin(f.now / 61 + i * 1.9) * Math.cos(f.now / 147 + i)) * (1.9 - Math.abs(i - 3) * 0.32) : 0.42;
+        const say = f.talking ? 0.5 + Math.abs(Math.sin(f.now / 61 + i * 1.9) * Math.cos(f.now / 147 + i)) * (2.1 - Math.abs(i - 5) * 0.24) : 0.2 + 0.22 * Math.abs(Math.sin(i * 1.9));
         m.scale.y += (say - m.scale.y) * 0.4;
       });
       tally.scale.setScalar(f.now % 1400 < 900 ? 1 : 0.55);
