@@ -1,0 +1,75 @@
+import type { Actor, Frame } from "./guide-scene";
+
+/**
+ * The guide, filmed: the same robot as in guide-scene.ts, recorded in advance on transparency. Phones play these loops,
+ * so it keeps every detail there without any live 3D; larger screens use them until the live one is needed.
+ */
+type Clip = "idle" | "wave" | "vibe" | "left" | "right" | "down" | "jump" | "pushr" | "pushl" | "runr" | "runl";
+/** Frames, frames per second, columns, and where the trimmed picture sits in the 480 px square it was filmed in. */
+const REEL: Record<Clip, [n: number, fps: number, cols: number, x: number, y: number, w: number, h: number]> = {
+  idle: [30, 12, 9, 154, 26, 171, 431],
+  wave: [18, 24, 6, 164, 28, 223, 430],
+  vibe: [34, 24, 8, 110, 31, 249, 427],
+  left: [31, 24, 8, 60, 29, 267, 429],
+  right: [31, 24, 8, 153, 28, 267, 432],
+  down: [30, 24, 8, 127, 27, 205, 430],
+  jump: [1, 24, 2, 99, 21, 282, 384],
+  pushr: [15, 24, 5, 85, 56, 254, 397],
+  pushl: [15, 24, 5, 139, 56, 259, 398],
+  runr: [15, 24, 6, 128, 41, 232, 421],
+  runl: [15, 24, 6, 114, 42, 241, 420],
+};
+const SIDE = 480;
+/** Ground speed the walking loops were filmed at. */
+const PACE = { push: 1.15, run: 3 };
+
+const pick = (f: Frame): Clip => {
+  switch (f.pose) {
+    case "wave": case "vibe": case "jump": return f.pose;
+    case "point": return f.dirY < -0.6 ? "down" : f.dirX < 0 ? "left" : "right";
+    case "push": case "pull": return (f.yaw ?? 0) >= 0 ? "pushr" : "pushl";
+    case "run": return (f.yaw ?? 0) >= 0 ? "runr" : "runl";
+    default: return "idle";
+  }
+};
+
+export function makeFilmed(canvas: HTMLCanvasElement): Actor {
+  const c = canvas.getContext("2d")!;
+  const px = Math.min(SIDE, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 3)));
+  canvas.width = canvas.height = px;
+  c.imageSmoothingQuality = "high";
+  const open = new Map<Clip, ImageBitmap>(), asked = new Map<Clip, number>();
+  let dead = false, on: Clip | null = null, at = 0, shown = "";
+  const load = (k: Clip) => {
+    const tries = asked.get(k) ?? 0;
+    if (open.has(k) || tries < 0 || tries > 2) return;
+    asked.set(k, -1);
+    fetch(`/guide/${k}.webp`).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => createImageBitmap(b)).then((b) => {
+      if (dead) return b.close();
+      open.set(k, b);
+      // Only a few sheets stay decoded; the files themselves are in the browser's cache.
+      for (const [old, bmp] of open) if (open.size > 4 && old !== k && old !== on && old !== "idle") { bmp.close(); open.delete(old); asked.set(old, 0); }
+      asked.set(k, 0);
+    }).catch(() => asked.set(k, tries + 1));
+  };
+  load("idle");
+  return {
+    draw(f) {
+      const want = pick(f);
+      load(want);
+      const next = open.has(want) ? want : on && open.has(on) ? on : open.has("idle") ? "idle" : null;
+      if (!next) return;
+      if (next !== on) { on = next; at = 0; } else {
+        const walk = f.pose === "push" ? Math.abs(f.speed) / PACE.push : f.pose === "run" ? Math.max(0.6, Math.abs(f.speed) / PACE.run) : 1;
+        at += f.dt * REEL[next][1] * Math.min(1.9, walk);
+      }
+      const [n, , cols, x, y, w, h] = REEL[next], i = Math.floor(at) % n, id = next + i;
+      if (id === shown) return;
+      shown = id;
+      const k = px / SIDE;
+      c.clearRect(0, 0, px, px);
+      c.drawImage(open.get(next)!, (i % cols) * w, Math.floor(i / cols) * h, w, h, x * k, y * k, w * k, h * k);
+    },
+    dispose() { dead = true; open.forEach((b) => b.close()); open.clear(); },
+  };
+}

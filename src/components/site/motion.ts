@@ -30,17 +30,19 @@ export const stage = {
   covered: false,
 };
 
-/** The run of videos, shared by the tunnel that shows them and the guide that walks visitors through them. */
+/** The run of videos, shared by the ring that shows them and the guide that walks visitors through them. */
 export const reels = {
-  /** Position in the tunnel, in videos: 2 means the third one is in front. */
+  /** How far the ring has turned, in cards: it only grows, so take it modulo the number of videos. -9 while it is away. */
   cur: -9,
+  /** Cards per second, positive to the right. */
+  flow: 0,
   titles: [] as string[],
   seen: new Set<number>(),
   /** Index of the video open in the player, or -1. */
   open: -1,
   /** 0–1 through the open video. */
   played: 0,
-  /** Bring a video to the front of the tunnel / open it in the player. */
+  /** Bring a video to the front of the ring / open it in the player. */
   go: (() => {}) as (i: number) => void,
   show: (() => {}) as (i: number) => void,
 };
