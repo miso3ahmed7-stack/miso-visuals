@@ -1,57 +1,27 @@
 "use client";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { lightCopy, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
-import type { Bend } from "./bend";
 import Flip from "./Flip";
-import { gsap, reducedMotion, reels } from "./motion";
+import { clamp, damp, gsap, reducedMotion, reels } from "./motion";
 import { playable } from "./Player";
 
-/** Every project on one screen. Resting on a line plays it under the cursor; pressing it opens the full video. */
+/** Every project on one screen. Resting on a line shows its still under the cursor; pressing it opens the full video. */
 export default function Index({ projects, instagramUrl }: { projects: Project[]; instagramUrl: string }) {
   const root = useRef<HTMLElement>(null);
-  const print = useRef<HTMLCanvasElement>(null);
+  const print = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (reducedMotion() || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    const el = root.current!, canvas = print.current!, list = el.querySelector("ul")!;
-    const rows = [...list.querySelectorAll<HTMLElement>("li")];
-    const at = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0 };
-    let bend: Bend | null | undefined, on = -1, live = false, dead = false, idle = 0;
-    const stills: HTMLImageElement[] = [], films: HTMLVideoElement[] = [];
-    const image = (i: number) => {
-      const src = rows[i].dataset.still;
-      if (!src) return null;
-      if (!stills[i]) { stills[i] = new Image(); stills[i].crossOrigin = "anonymous"; stills[i].dataset.of = String(i); stills[i].src = src; }
-      return stills[i];
-    };
-    const film = (i: number) => {
-      const src = rows[i].dataset.film;
-      if (!src) return null;
-      if (!films[i]) {
-        const v = (films[i] = document.createElement("video"));
-        Object.assign(v, { crossOrigin: "anonymous", src, muted: true, loop: true, playsInline: true, preload: "auto" });
-        v.dataset.of = String(i);
-        v.addEventListener("playing", () => { if (on === i) bend?.show(v); });
-      }
-      return films[i];
-    };
+    const el = root.current!, card = print.current!, img = card.querySelector("img")!, list = el.querySelector("ul")!;
+    const rows = [...list.querySelectorAll<HTMLElement>("li")], at = { x: 0, y: 0, tx: 0, ty: 0 };
+    let on = -1, live = false, idle = 0;
     const pick = (i: number) => {
       if (i === on) return;
-      films[on]?.pause();
       on = i;
       rows.forEach((r, n) => (r.dataset.on = String(n === i)));
-      canvas.dataset.on = String(i >= 0);
-      if (i < 0) return;
-      const start = () => {
-        const s = image(i);
-        if (s && on === i) bend?.show(s);
-        film(i)?.play().catch(() => {});
-      };
-      if (bend === undefined) {
-        bend = null;
-        void import("./bend").then((m) => { if (!dead) { bend = m.makeBend(canvas); start(); } }).catch(() => {});
-      } else start();
+      const still = rows[i]?.dataset.still;
+      if (still) img.src = still;
+      card.dataset.on = String(!!still);
     };
     const over = (e: PointerEvent) => {
       at.tx = e.clientX;
@@ -61,31 +31,24 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
       idle = 0;
       pick(rows.indexOf((e.target as Element).closest("li") as HTMLElement));
     };
-    const out = () => { pick(-1); };
-    const tick = (_: number, dt: number) => {
+    const out = () => pick(-1);
+    const tick = (_: number, ms: number) => {
       if (!live) return;
       if (on < 0 && ++idle > 40) { live = false; return; }
-      const f = 1 - Math.exp(-dt / 110), x = at.x, y = at.y;
-      at.x += (at.tx - at.x) * f;
-      at.y += (at.ty - at.y) * f;
-      at.vx += ((at.x - x) / 26 - at.vx) * 0.2;
-      at.vy += ((at.y - y) / 26 - at.vy) * 0.2;
-      const lim = (v: number) => Math.max(-1, Math.min(1, v));
-      canvas.style.transform = `translate3d(${at.x + 40}px,${Math.max(-40, Math.min(innerHeight - canvas.clientHeight + 40, at.y - canvas.clientHeight / 2))}px,0)`;
-      bend?.draw(lim(at.vx), -lim(at.vy), performance.now());
+      const dt = Math.min(0.05, ms / 1000), x = at.x;
+      at.x = damp(at.x, at.tx, 9, dt);
+      at.y = damp(at.y, at.ty, 9, dt);
+      card.style.transform = `translate3d(${(at.x + 40).toFixed(1)}px,${Math.max(-20, Math.min(innerHeight - card.clientHeight + 20, at.y - card.clientHeight / 2)).toFixed(1)}px,0) rotate(${clamp((at.x - x) * 0.25, -5, 5).toFixed(2)}deg)`;
     };
     list.addEventListener("pointermove", over);
     list.addEventListener("pointerleave", out);
     addEventListener("scroll", out, { passive: true });
     gsap.ticker.add(tick);
     return () => {
-      dead = true;
       list.removeEventListener("pointermove", over);
       list.removeEventListener("pointerleave", out);
       removeEventListener("scroll", out);
       gsap.ticker.remove(tick);
-      films.forEach((v) => { v?.pause(); v?.removeAttribute("src"); });
-      bend?.dispose();
     };
   }, []);
 
@@ -94,10 +57,8 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
     <section ref={root} id="index" data-scene="index" className="index" aria-labelledby="index-title">
       <h2 id="index-title"><Flip text="All projects" /></h2>
       <ul>
-        {projects.map((p, i) => {
-          const v = parseVideo(p.videoUrl);
-          return (
-            <li key={p.id} data-rise="" style={{ "--i": i } as CSSProperties} data-still={p.coverUrl || p.posterUrl || undefined} data-film={v?.kind === "file" ? lightCopy(v.src) : undefined}>
+        {projects.map((p, i) => (
+            <li key={p.id} data-rise="" style={{ "--i": i } as CSSProperties} data-still={p.coverUrl || p.posterUrl || undefined}>
               <button type="button" data-say={playable(p) ? "Play" : undefined} disabled={!playable(p)} onClick={() => reels.show(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {(p.coverUrl || p.posterUrl) && <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" />}
@@ -105,11 +66,11 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
                 <span>{[p.category, p.year].filter(Boolean).join(", ")}</span>
               </button>
             </li>
-          );
-        })}
+        ))}
       </ul>
       <p className="index-more" data-rise=""><a className="btn" data-magnet="" href={instagramUrl} target="_blank" rel="noopener noreferrer">More on Instagram</a></p>
-      <canvas ref={print} className="print" data-on="false" aria-hidden="true" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <div ref={print} className="print" data-on="false" aria-hidden="true"><img alt="" /></div>
     </section>
   );
 }

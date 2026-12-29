@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { scroller } from "./motion";
 import WhatsAppIcon from "./WhatsApp";
 
 const LINKS = [["#work", "Work"], ["#before-after", "Before & After"], ["#services", "Services"], ["#team", "Team"], ["#process", "Process"], ["#about", "About"], ["#contact", "Contact"]];
@@ -33,7 +32,7 @@ export default function Nav({ brand, links, whatsapp }: { brand: string; links: 
   }, []);
 
   const toggle = (open: boolean) => {
-    if (open) { menu.current?.showModal(); scroller.lenis?.stop(); }
+    if (open) { menu.current?.showModal(); }
     else menu.current?.close();
   };
   return (
@@ -46,7 +45,7 @@ export default function Nav({ brand, links, whatsapp }: { brand: string; links: 
         <button type="button" className="btn nav-menu" onClick={() => toggle(true)} aria-haspopup="dialog">Menu</button>
       </header>
       <div className="hud" aria-hidden="true"><span ref={code}>00:00:00</span><span className="hud-bar"><i ref={bar} /></span></div>
-      <dialog ref={menu} className="menu" aria-label="Menu" onClose={() => scroller.lenis?.start()}>
+      <dialog ref={menu} className="menu" aria-label="Menu">
         <button type="button" className="btn" onClick={() => toggle(false)}>Close</button>
         <nav aria-label="Menu">{shown.map(([h, l]) => <a key={h} href={h} onClick={() => toggle(false)}>{l}</a>)}</nav>
       </dialog>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Atmosphere from "@/components/site/Atmosphere";
 import { Viewer } from "@/components/site/Compare";
 import { whatsappUrl } from "@/lib/media";
 import CutTo from "@/components/site/CutTo";
@@ -12,7 +11,7 @@ import Nav from "@/components/site/Nav";
 import Process from "@/components/site/Process";
 import Reveals from "@/components/site/Reveals";
 import { About, Contact, Services } from "@/components/site/Sections";
-import SmoothScroll from "@/components/site/SmoothScroll";
+import Remeasure from "@/components/site/Remeasure";
 import Team from "@/components/site/Team";
 import Work from "@/components/site/Work";
 import Worlds from "@/components/site/Worlds";
@@ -37,8 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const { settings: s, projects, comparisons } = await getSiteContent();
   const ordered = [...projects.filter((p) => p.featured), ...projects.filter((p) => !p.featured)];
-  // A project whose raw take is on record passes through the playhead unfinished on one side and finished on the other.
-  const raws = Object.fromEntries(ordered.flatMap((p) => { const c = p.videoUrl && comparisons.find((x) => x.afterVideoUrl === p.videoUrl && x.beforePosterUrl); return c ? [[p.id, c.beforePosterUrl]] : []; }));
   const links = ["#process", "#services", "#team", "#about", "#contact", ...(projects.length ? ["#work"] : []), ...(comparisons.length ? ["#before-after"] : [])];
   const ld = {
     "@context": "https://schema.org", "@type": "ProfessionalService", name: s.brand, description: s.seo.description, founder: { "@type": "Person", name: s.ownerName, jobTitle: s.role },
@@ -48,14 +45,13 @@ export default async function Page() {
     <div className="site">
       <script dangerouslySetInnerHTML={{ __html: `var d=document.documentElement.dataset;d.js="";try{var m=localStorage.getItem("mv:motion");if(m)d.motion=m}catch(e){}` }} />
       <a className="skip" href="#work">Skip to work</a>
-      <Atmosphere />
       <Nav brand={s.brand} links={links} whatsapp={whatsappUrl(s.contact)} />
       <div className="motion-hint"><MotionToggle /></div>
       <main>
         <Hero s={s} />
-        <Work projects={ordered} raws={raws} />
+        <Work projects={ordered} />
         <Index projects={ordered} instagramUrl={s.contact.instagramUrl} />
-        {comparisons.length > 0 && <Viewer items={comparisons} />}
+        {comparisons.length > 0 && <Viewer items={comparisons} videos={ordered.map((p) => p.videoUrl)} />}
         <Worlds />
         <Services s={s} />
         <Team s={s} />
@@ -63,7 +59,7 @@ export default async function Page() {
         <About s={s} />
         <Contact s={s} />
       </main>
-      <SmoothScroll />
+      <Remeasure />
       <EditMark />
       <CutTo />
       <Reveals />

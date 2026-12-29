@@ -1,7 +1,8 @@
 "use client";
 import { useRef, type CSSProperties } from "react";
 import { FORMATS } from "@/lib/defaults";
-import { clamp, gsap, MOTION_OK, scrollTo, ScrollTrigger, stage, useGSAP } from "./motion";
+import { spare } from "./clip";
+import { clamp, damp, gsap, MOTION_OK, scrollTo, ScrollTrigger, useGSAP } from "./motion";
 
 /** Phones held upright get films composed for them instead of a crop of the wide ones. */
 const UPRIGHT = "(max-width: 860px) and (orientation: portrait)";
@@ -32,9 +33,12 @@ export default function Worlds() {
         const run = (i: number, play: boolean) => {
           const v = clips[i];
           if (!v || play === !v.paused) return;
+          if (play && spare()) return;
           if (play && !v.src) v.src = `/films/${v.dataset.film}${matchMedia(UPRIGHT).matches ? "-tall" : ""}.mp4`;
           if (play) { v.muted = true; v.play().catch(() => {}); } else v.pause();
         };
+        /** Give the decoders back once the section is out of sight. */
+        const free = () => clips.forEach((v) => { if (!v.src) return; v.pause(); delete v.dataset.on; v.removeAttribute("src"); v.load(); });
         const place = (p: number) => {
           const c = p * n; // each film holds the screen for one unit; the next opens in its last third
           films.forEach((f, i) => {
@@ -43,9 +47,9 @@ export default function Worlds() {
             f.style.visibility = seen ? "visible" : "hidden";
             f.style.clipPath = i && k < 1 ? DOORS[FORMATS[i].door](e, W, H) : "none";
             (f.firstElementChild as HTMLElement).style.transform = `scale(${(1.28 - 0.28 * e + leave * leave * 0.55).toFixed(4)})`;
-            run(i, live && seen);
           });
           const now = Math.min(n - 1, Math.floor(c + 0.12));
+          clips.forEach((_, i) => run(i, live && i === now)); // one film at a time
           if (now !== on) {
             on = now;
             copies.forEach((x, i) => (x.dataset.on = String(i === now)));
@@ -54,12 +58,13 @@ export default function Worlds() {
           tabs.forEach((x, i) => x.style.setProperty("--k", clamp(c - i).toFixed(3)));
         };
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: size });
-        ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onToggle: (x) => void (stage.covered = x.isActive) });
-        ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) clips.forEach((_, i) => run(i, false)); } });
-        const tick = () => {
-          if (!live) return;
-          const d = st.progress - at;
-          if (Math.abs(d) > 0.0002) at += Math.abs(d) > 0.4 ? d : d * 0.16;
+        ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) free(); } });
+        let was = -1;
+        const tick = (_: number, ms: number) => {
+          if (!live) { was = -1; return; }
+          at = Math.abs(st.progress - at) > 0.4 ? st.progress : damp(at, st.progress, 11, Math.min(0.05, ms / 1000));
+          if (at === was) return;
+          was = at;
           place(at);
         };
         const go = tabs.map((t, i) => {
@@ -72,8 +77,7 @@ export default function Worlds() {
         return () => {
           gsap.ticker.remove(tick);
           go.forEach((f) => f());
-          stage.covered = false;
-          clips.forEach((_, i) => run(i, false));
+          free();
           films.forEach((f) => f.removeAttribute("style"));
         };
       });

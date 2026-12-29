@@ -55,5 +55,5 @@ export const hasSplit = (c: { beforeVideoUrl: string; afterVideoUrl: string }) =
 export const whatsappUrl = (c: { phoneIntl: string; whatsappText: string }, text = c.whatsappText) =>
   `https://wa.me/${c.phoneIntl.replace(/\D/g, "")}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
-/** Built-in videos ship with a short, silent, light copy for anything that plays by itself. Uploads play as they are. */
-export const lightCopy = (src: string) => src.replace(/^(\/videos\/[\w-]+)\.mp4$/, "$1-s.mp4");
+/** Built-in edits also come as one light file with the raw take on the left and the finished edit on the right. */
+export const pairOf = (after: string) => { const m = after.match(/^(\/videos\/[\w-]+)-after\.mp4$/); return m && `${m[1]}-pair`; };

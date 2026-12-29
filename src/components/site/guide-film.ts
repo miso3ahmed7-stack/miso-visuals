@@ -1,8 +1,14 @@
-import type { Actor, Frame } from "./guide-scene";
+export type Pose = "idle" | "wave" | "point" | "run" | "push" | "jump" | "vibe";
+export type Frame = {
+  pose: Pose; /** Which way the body faces: + is screen right. */ yaw?: number;
+  /** Pointing direction, y up. */ dirX: number; dirY: number;
+  /** Ground speed in body units per second. */ speed: number; dt: number;
+};
+export type Actor = { draw: (f: Frame) => void; dispose: () => void };
 
 /**
- * The guide, filmed: the same robot as in guide-scene.ts, recorded in advance on transparency. Phones play these loops,
- * so it keeps every detail there without any live 3D; larger screens use them until the live one is needed.
+ * The guide, filmed: the robot of blender/robot, recorded in advance on transparency, so it keeps every detail without any
+ * live 3D and costs one small picture at a time.
  */
 type Clip = "idle" | "wave" | "vibe" | "left" | "right" | "down" | "jump" | "pushr" | "pushl" | "runr" | "runl";
 /** Frames, frames per second, columns, and where the trimmed picture sits in the 480 px square it was filmed in. */
@@ -27,7 +33,7 @@ const pick = (f: Frame): Clip => {
   switch (f.pose) {
     case "wave": case "vibe": case "jump": return f.pose;
     case "point": return f.dirY < -0.6 ? "down" : f.dirX < 0 ? "left" : "right";
-    case "push": case "pull": return (f.yaw ?? 0) >= 0 ? "pushr" : "pushl";
+    case "push": return (f.yaw ?? 0) >= 0 ? "pushr" : "pushl";
     case "run": return (f.yaw ?? 0) >= 0 ? "runr" : "runl";
     default: return "idle";
   }

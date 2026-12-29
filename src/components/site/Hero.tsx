@@ -1,83 +1,111 @@
 "use client";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
-import { clamp, cutline, gsap, MOTION_OK, ScrollTrigger, stage, useGSAP } from "./motion";
-import { usePair } from "./pair";
+import { makeClip } from "./clip";
+import { makeStage, picture, type Box, type Tex } from "./gl";
+import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
 import Rich from "./Rich";
 
 const UPRIGHT = "(max-width: 860px) and (orientation: portrait)";
 /** How far the camera stands from the big screen and from the timeline in front of it, in the units of blender/room.py. */
 const FAR = 18.4, NEAR = 12.9;
+/** Where the big screen is in the picture: printed by blender/room.py, repeated in site.css for the first paint. */
+const SCREEN = { tall: [0.2444, 0.22012, 0.51121, 0.45441], wide: [0.39046, 0.1012, 0.21909, 0.69243] };
 
 /**
  * The cutting room, filmed twice: once as it comes in and once as it goes out. The playhead divides the two, and a hand
- * can drag it. Scrolling walks the camera up to the big screen until it fills the view, then runs the playhead across it.
+ * can drag it. Scrolling walks the camera up to the big screen, then runs the playhead across it. The first paint is
+ * plain pictures; as soon as the stage is ready everything is drawn on one canvas instead.
  */
 export default function Hero({ s }: { s: SiteSettings }) {
   const root = useRef<HTMLElement>(null);
-  const { a, b } = usePair(root, true);
-
-  // The pictures come first; the two takes are fetched once the page has settled.
-  useEffect(() => {
-    const go = () => [a, b].forEach((v) => { if (v.current) v.current.preload = "auto"; });
-    if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
-    return () => removeEventListener("load", go);
-  }, [a, b]);
+  const plate = useRef<HTMLCanvasElement>(null);
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const el = root.current!, pin = el.querySelector<HTMLElement>(".pin")!;
-        const rooms = [...el.querySelectorAll<HTMLElement>(".room")], benches = [...el.querySelectorAll<HTMLElement>(".bench")];
-        const range = el.querySelector<HTMLInputElement>(".hero-range")!, copy = el.querySelector<HTMLElement>(".hero-copy")!, words = [...el.querySelectorAll<HTMLElement>(".word")];
-        const box = { W: 1, H: 1, cx: 0, cy: 0, zoom: 2, cap: 0 };
-        /** Where the playhead is, where it wants to be, and where a hand has put it. */
-        const head = { x: 50, to: 50, hand: 50, held: false, idle: 0 };
-        let p = 0, seen = "";
+        const el = root.current!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = plate.current!;
+        const line = el.querySelector<HTMLElement>(".playline")!, copy = el.querySelector<HTMLElement>(".hero-copy")!, words = [...el.querySelectorAll<HTMLElement>(".word")];
+        const range = el.querySelector<HTMLInputElement>(".hero-range")!;
+        let gl = makeStage(canvas, () => { gl = null; delete el.dataset.gl; });
+        const box = { W: 1, H: 1, x: 0, y: 0, w: 1, h: 1, sx: 0, sy: 0, sw: 1, sh: 1, zoom: 2, cap: 0, to: 0 };
+        /** Where the playhead is, where a hand has put it, and how far the page has gone. */
+        const head = { x: 50, hand: 50, held: false }, page = { p: 0 };
+        let dirty = true, near = true, ready = 0, shown = -1;
         const measure = () => {
-          rooms.concat(benches).forEach((r) => (r.style.transform = ""));
-          const scr = el.querySelector<HTMLElement>(".screen-big")!.getBoundingClientRect(), v = pin.getBoundingClientRect();
-          Object.assign(box, { W: v.width, H: v.height, cx: scr.left + scr.width / 2 - v.left, cy: scr.top + scr.height / 2 - v.top, cap: Math.max(0, scr.top - v.top - 30) }); // the playhead starts just above the big screen
-          // Upright, the video covers the view. On a wide view it stands full height with the other screens beside it.
-          box.zoom = v.width < v.height ? Math.max(v.width / scr.width, v.height / scr.height) * 1.01 : (v.height / scr.height) * 1.04;
-          for (const n of rooms.concat(benches)) n.style.transformOrigin = `${scr.left + scr.width / 2 - n.getBoundingClientRect().left}px ${scr.top + scr.height / 2 - n.getBoundingClientRect().top}px`;
+          const W = pin.clientWidth, H = viewHeight(), tall = matchMedia(UPRIGHT).matches;
+          const w = tall ? Math.max(W, H / 2) : Math.max(W, (H * 16) / 9), h = tall ? w * 2 : (w * 9) / 16, type = Math.min(W * 0.104, H * 0.056);
+          const y = tall ? Math.max((H - h) / 2, 112 + type * 1.9 - h * 0.22) : (H - h) / 2, x = (W - w) / 2, [a, b, c, d] = tall ? SCREEN.tall : SCREEN.wide;
+          Object.assign(box, { W, H, x, y, w, h, sx: x + (a + c / 2) * w, sy: y + (b + d / 2) * h, sw: c * w, sh: d * h, cap: Math.max(0, y + b * h - 30) });
+          // Upright, the video grows to the width of the phone and stays whole. On a wide view it stands full height.
+          box.zoom = tall ? W / box.sw : (H / box.sh) * 1.02;
+          box.to = tall ? H * 0.47 : H / 2;
+          gl?.size();
+          dirty = true;
         };
-        const lay = () => {
-          // Walk in, then cut.
-          const k = clamp(p / 0.42), e = k * k * (3 - 2 * k), walked = FAR * (1 - 1 / box.zoom) * e, z = FAR / (FAR - walked), near = NEAR - walked;
-          const dy = (box.H / 2 - box.cy) * e;
-          rooms.forEach((r) => (r.style.transform = `translate3d(0,${dy.toFixed(1)}px,0) scale(${z.toFixed(4)})`));
-          const bz = near > 1.2 ? NEAR / near : 11;
-          benches.forEach((r) => { r.style.transform = `translate3d(0,${dy.toFixed(1)}px,0) scale(${bz.toFixed(4)})`; r.style.opacity = String(clamp((near - 1.6) / 2.4)); });
-          copy.style.opacity = String(clamp(1 - p * 11));
-          copy.style.transform = `translate3d(0,${(-p * 260).toFixed(1)}px,0)`;
-          copy.style.visibility = p > 0.095 ? "hidden" : "visible";
-          const w = clamp((p - 0.38) / 0.1);
-          words.forEach((n) => (n.style.opacity = String(w)));
-          el.style.setProperty("--x", head.x.toFixed(2));
-          el.style.setProperty("--cap", `${(box.cap * (1 - e)).toFixed(1)}px`);
+
+        /* The pictures of the room, and the reel on its screen. */
+        const tall = matchMedia(UPRIGHT).matches, big = !tall && innerWidth * devicePixelRatio > 2200;
+        const layers: Tex[] = [];
+        const clip = gl && makeClip(gl, pin, { film: "/videos/muscle-guide-pair.mp4", still: "/videos/muscle-guide-pair.webp", pair: true }, () => { ready++; dirty = true; });
+        if (gl) ["raw-bg", "fin-bg", "raw-fg", "fin-fg"].forEach((n, i) => {
+          layers[i] = gl!.tex();
+          picture(`/hero/${tall ? "tall" : "wide"}-${n}${big ? "-2x" : ""}.webp`).then((b) => { if (gl?.alive) gl.fill(layers[i], b, b.width, b.height); b.close(); ready++; dirty = true; }).catch(() => {});
+        });
+
+        const FULL: Box = [0, 0, 1, 1];
+        const paint = (now: number, e: number, cut: number) => {
+          if (!gl || !clip || ready < 5) return;
+          const walked = FAR * (1 - 1 / box.zoom) * e, z = FAR / (FAR - walked), close = NEAR - walked, bz = close > 1.4 ? NEAR / close : 0;
+          const cy = box.sy + (box.to - box.sy) * e;
+          /** A picture of the room, grown around the middle of the big screen. */
+          const put = (k: number) => ({ x: box.sx + (box.x + box.w / 2 - box.sx) * k, y: cy + (box.y + box.h / 2 - box.sy) * k, w: box.w * k, h: box.h * k });
+          gl.begin(now);
+          gl.draw({ ...put(z), raw: layers[0], fin: layers[1], rawBox: FULL, finBox: FULL, cut });
+          const [a, b] = clip.boxes(box.sw / box.sh);
+          gl.draw({ x: box.sx, y: cy, w: box.sw * z, h: box.sh * z, raw: clip.tex, fin: clip.tex, rawBox: a, finBox: b, cut });
+          if (bz) gl.draw({ ...put(bz), raw: layers[2], fin: layers[3], cut, alpha: clamp((close - 1.8) / 2.6) });
+          if (!("gl" in el.dataset)) el.dataset.gl = "";
+        };
+        const tick = (_: number, ms: number) => {
+          if (!near || document.hidden) return;
+          const dt = Math.min(0.05, ms / 1000), q = st.progress;
+          page.p = Math.abs(q - page.p) > 0.5 ? q : damp(page.p, q, 13, dt);
+          const p = page.p;
+          // With a hand on it or at rest it stays where it was put; scrolling takes over from there.
+          const to = p < 0.05 ? head.hand : p < 0.4 ? head.hand + (100 - head.hand) * ((p - 0.05) / 0.35) ** 1.6 : p < 0.47 ? 100 : 100 - 100 * clamp((p - 0.47) / 0.45);
+          head.x = damp(head.x, to, head.held ? 40 : 15, dt);
+          const film = clip?.update() ?? false, id = Math.round(p * 1e5) * 1e4 + Math.round(head.x * 60);
+          if (!film && !dirty && id === shown) return;
+          const still = id === shown && !dirty;
+          shown = id;
+          dirty = false;
+          const k = clamp(p / 0.42), e = k * k * (3 - 2 * k), cut = (head.x / 100) * box.W;
+          paint(performance.now(), e, cut);
+          if (still) return;
+          line.style.transform = `translate3d(${cut.toFixed(1)}px,${(box.cap * (1 - e)).toFixed(1)}px,0)`;
+          const c = clamp(1 - p * 12);
+          copy.style.opacity = c.toFixed(3);
+          copy.style.visibility = c > 0 ? "visible" : "hidden";
+          const w = clamp((p - 0.38) / 0.08);
+          words[0].style.opacity = (w * clamp((head.x - 14) / 16)).toFixed(3);
+          words[1].style.opacity = (w * clamp((86 - head.x) / 16)).toFixed(3);
           cutline.x = head.x;
           cutline.walk = e;
         };
-        const tick = () => {
-          if (!st.isActive && scrollY > st.end) return;
-          p = st.progress;
-          // With a hand on it or at rest it stays where it was put; scrolling takes over from there.
-          const t = p < 0.06 ? head.hand : p < 0.4 ? head.hand + (100 - head.hand) * ((p - 0.06) / 0.34) ** 1.6 : p < 0.48 ? 100 : 100 - 100 * clamp((p - 0.48) / 0.44);
-          head.to = t;
-          head.x += (head.to - head.x) * (head.held ? 0.6 : 0.22);
-          if (Math.abs(head.to - head.x) < 0.02) head.x = head.to;
-          const id = `${p.toFixed(4)}|${head.x.toFixed(2)}`;
-          if (id !== seen) { seen = id; lay(); }
-        };
-        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: () => { measure(); seen = ""; }, onToggle: (x) => void (stage.covered = x.isActive) });
+        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: measure });
+        const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; dirty = true; if (near) clip?.play(); else clip?.pause(); } });
         measure();
+        // The words and the room first; the moving picture once the page has settled.
+        const roll = () => { if (near) clip?.play(); };
+        if (document.readyState === "complete") roll(); else addEventListener("load", roll, { once: true });
 
         const place = (x: number) => { head.hand = clamp(x, 2, 98); range.value = String(head.hand); };
         const grab = { id: -1, x: 0, from: 50, on: false };
         const down = (e: PointerEvent) => {
-          if (p > 0.05 || e.button || (e.target as Element).closest("a,button")) return;
+          roll(); // a phone that refuses to start videos by itself starts them on the first touch
+          if (page.p > 0.05 || e.button || (e.target as Element).closest("a,button")) return;
           Object.assign(grab, { id: e.pointerId, x: e.clientX, from: head.hand, on: false });
         };
         const move = (e: PointerEvent) => {
@@ -92,21 +120,22 @@ export default function Hero({ s }: { s: SiteSettings }) {
         };
         const up = (e: PointerEvent) => { if (e.pointerId === grab.id) { grab.id = -1; head.held = false; } };
         const slide = () => place(+range.value);
+        // Once, shortly after arrival, the playhead swings to show that it moves.
+        const hint = gsap.timeline({ delay: 1.8 }).to(head, { hand: 66, duration: 0.8, ease: "power2.inOut" }).to(head, { hand: 40, duration: 1.1, ease: "power2.inOut" }).to(head, { hand: 50, duration: 0.8, ease: "power2.inOut" });
+        const stop = () => hint.kill();
+        pin.addEventListener("pointerdown", stop, { once: true });
         pin.addEventListener("pointerdown", down);
         pin.addEventListener("pointermove", move);
         pin.addEventListener("pointerup", up);
         pin.addEventListener("pointercancel", up);
         range.addEventListener("input", slide);
-        // Once, shortly after arrival, the playhead swings to show that it moves.
-        const hint = gsap.timeline({ delay: 1.6 }).to(head, { hand: 68, duration: 0.7, ease: "power2.inOut" }).to(head, { hand: 38, duration: 1, ease: "power2.inOut" }).to(head, { hand: 50, duration: 0.8, ease: "power2.inOut" });
-        const stop = () => hint.kill();
-        pin.addEventListener("pointerdown", stop, { once: true });
         gsap.ticker.add(tick);
         return () => {
           hint.kill();
           gsap.ticker.remove(tick);
+          removeEventListener("load", roll);
           st.kill();
-          stage.covered = false;
+          see.kill();
           cutline.x = 50;
           pin.removeEventListener("pointerdown", stop);
           pin.removeEventListener("pointerdown", down);
@@ -114,36 +143,32 @@ export default function Hero({ s }: { s: SiteSettings }) {
           pin.removeEventListener("pointerup", up);
           pin.removeEventListener("pointercancel", up);
           range.removeEventListener("input", slide);
-          [...rooms, ...benches, copy, ...words].forEach((n) => n.removeAttribute("style"));
+          clip?.dispose();
+          gl?.dispose();
+          delete el.dataset.gl;
+          [line, copy, ...words].forEach((n) => n.removeAttribute("style"));
         };
       });
     },
     { scope: root },
   );
 
-  const still = (v: "raw" | "fin", layer: "bg" | "fg", first = false) => (
+  const still = (v: "raw" | "fin", layer: "bg" | "fg") => (
     <picture>
-      <source media={UPRIGHT} srcSet={`/hero/tall-${v}-${layer}.webp 1080w, /hero/tall-${v}-${layer}-2x.webp 1440w`} sizes="max(100vw, 50svh)" />
-      <img src={`/hero/wide-${v}-${layer}.webp`} srcSet={`/hero/wide-${v}-${layer}.webp 1920w, /hero/wide-${v}-${layer}-2x.webp 2560w`} sizes="max(100vw, 178svh)" alt="" decoding="async" fetchPriority={first ? "high" : undefined} />
+      <source media={UPRIGHT} srcSet={`/hero/tall-${v}-${layer}.webp`} />
+      <img src={`/hero/wide-${v}-${layer}.webp`} alt="" decoding="async" fetchPriority={layer === "bg" ? "high" : undefined} />
     </picture>
   );
-  const take = (v: "raw" | "fin") => (
-    <div className={`take take-${v}`} aria-hidden="true">
-      <div className="set room">
-        {still(v, "bg", v === "fin")}
-        <div className="screen-big"><video ref={v === "raw" ? a : b} src={`/hero/${v === "raw" ? "before" : "after"}.mp4`} poster={`/hero/${v === "raw" ? "before" : "after"}.webp`} muted loop playsInline preload="none" tabIndex={-1} /></div>
-      </div>
-      <div className="set bench">{still(v, "fg")}</div>
-      <p className="word">{v === "raw" ? "Raw" : "Finished"}</p>
-    </div>
-  );
-
   return (
     <>
-      <section ref={root} id="top" data-scene="hero" className="hero" style={{ "--x": 50, "--cap": "calc(var(--top) - 30px)" } as CSSProperties}>
+      <section ref={root} id="top" data-scene="hero" className="hero" style={{ "--x": 50 } as CSSProperties}>
         <div className="pin">
-          {take("raw")}
-          {take("fin")}
+          <div className="first" aria-hidden="true">
+            {(["raw", "fin"] as const).map((v) => <div key={v} className={`take take-${v}`}><div className="set">{still(v, "bg")}{still(v, "fg")}</div></div>)}
+          </div>
+          <canvas ref={plate} className="stage" aria-hidden="true" />
+          <p className="word word-raw" aria-hidden="true">Raw</p>
+          <p className="word word-fin" aria-hidden="true">Finished</p>
           <span className="playline" aria-hidden="true"><svg viewBox="0 0 24 30"><path d="M2 0h20a2 2 0 0 1 2 2v15L12 30 0 17V2a2 2 0 0 1 2-2z" /></svg></span>
           <input className="hero-range" type="range" min="2" max="98" step="1" defaultValue="50" aria-label="Drag from the raw take to the finished edit" />
           <div className="hero-copy">

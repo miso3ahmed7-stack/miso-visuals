@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { hasSplit, parseInstagram } from "@/lib/media";
+import { hasSplit, pairOf, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
 import Flip from "./Flip";
-import { gsap, reducedMotion } from "./motion";
+import { spare } from "./clip";
+import { gsap, reducedMotion, reels } from "./motion";
 import { usePair } from "./pair";
 import Player, { playable } from "./Player";
 
 /** Every edit next to its raw take, with a divider you drag yourself. */
-export function Viewer({ items }: { items: Comparison[] }) {
+export function Viewer({ items, videos }: { items: Comparison[]; /** Every project's video, in order: the full version opens in the player. */ videos: string[] }) {
   const [i, setI] = useState(0);
   const item = items[i] ?? items[0];
   if (!item) return null;
@@ -29,20 +30,74 @@ export function Viewer({ items }: { items: Comparison[] }) {
         )}
         {ig && <a className="btn" href={ig.permalink} target="_blank" rel="noopener noreferrer">Watch on Instagram</a>}
       </div>
-      <Monitor key={item.id} item={item} />
+      <Monitor key={item.id} item={item} full={item.afterVideoUrl ? videos.indexOf(item.afterVideoUrl) : -1} />
     </section>
   );
 }
 
-function Monitor({ item }: { item: Comparison }) {
+/**
+ * One reel behind a divider you drag. The built-in edits play both sides from a single light file on one canvas; uploads
+ * play their own two files, or stand still. Sound belongs to the full video, which opens in the player.
+ */
+function Monitor({ item, full }: { item: Comparison; full: number }) {
   const root = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLCanvasElement>(null);
   const [x, setX] = useState(50);
   const [playing, setPlaying] = useState(false);
-  const [sound, setSound] = useState(false);
-  const dual = hasSplit(item);
+  const pair = pairOf(item.afterVideoUrl);
+  const dual = !pair && hasSplit(item);
   const { a, b } = usePair(root, dual);
   const stills = !!(item.beforePosterUrl && item.afterPosterUrl);
-  const illustrated = !dual && !stills;
+  const cut = useRef(50);
+  useEffect(() => { cut.current = x; }, [x]);
+
+  useEffect(() => {
+    if (!pair) return;
+    const box = root.current!, canvas = plate.current!, c = canvas.getContext("2d", { alpha: false })!;
+    canvas.width = 720;
+    canvas.height = 1280;
+    const still = new Image(), move = !reducedMotion() && !spare();
+    let v: HTMLVideoElement | null = null, near = false, was = -1, raf = 0, frame = -1;
+    still.src = `${pair}.webp`;
+    still.onload = () => { was = -1; if (!near) draw(); };
+    const draw = () => {
+      const src = v && v.readyState >= 2 && v.currentTime > 0 ? v : still.complete && still.naturalWidth ? still : null;
+      if (!src) return;
+      const w = src === v ? v!.videoWidth : still.naturalWidth, h = src === v ? v!.videoHeight : still.naturalHeight, k = Math.round((cut.current / 100) * 720), half = w / 2;
+      if (k > 0) c.drawImage(src, 0, 0, (half * k) / 720, h, 0, 0, k, 1280);
+      if (k < 720) c.drawImage(src, half + (half * k) / 720, 0, half - (half * k) / 720, h, k, 0, 720 - k, 1280);
+    };
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const t = v ? Math.round(v.currentTime * 30) : 0;
+      if (t === frame && cut.current === was) return;
+      frame = t;
+      was = cut.current;
+      draw();
+    };
+    const io = new IntersectionObserver(([e]) => {
+      near = e.isIntersecting;
+      cancelAnimationFrame(raf);
+      if (near) {
+        if (!v && move) {
+          v = document.createElement("video");
+          Object.assign(v, { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", tabIndex: -1, className: "feed", src: `${pair}.mp4` });
+          v.setAttribute("muted", "");
+          v.setAttribute("playsinline", "");
+          v.setAttribute("aria-hidden", "true");
+          box.append(v);
+        }
+        v?.play().catch(() => {});
+        tick();
+      } else if (v) { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); v = null; }
+    }, { threshold: 0.1 });
+    io.observe(box);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+      if (v) { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }
+    };
+  }, [pair]);
 
   // Sweep in once when the monitor arrives.
   useEffect(() => {
@@ -61,15 +116,6 @@ function Monitor({ item }: { item: Comparison }) {
     };
   }, []);
 
-  const toggleSound = () => {
-    const y = b.current;
-    if (!y) return;
-    y.muted = sound;
-    if (sound && reducedMotion()) [a.current, y].forEach((v) => v?.pause());
-    if (!sound) [a.current, y].forEach((v) => v?.play().catch(() => {}));
-    setSound(!sound);
-  };
-  const embed = playing && !dual;
   const layer = (graded: boolean) => {
     const poster = graded ? item.afterPosterUrl : item.beforePosterUrl;
     if (dual) return <video ref={graded ? b : a} src={graded ? item.afterVideoUrl : item.beforeVideoUrl} poster={poster || undefined} loop playsInline muted preload="none" />;
@@ -77,16 +123,14 @@ function Monitor({ item }: { item: Comparison }) {
     if (stills) return <img src={poster} alt="" loading="lazy" />;
     return <Corridor graded={graded} />;
   };
-
   return (
     <div ref={root} className="monitor-wrap">
-      <div className="monitor" data-tilt="" style={{ "--x": x } as CSSProperties}>
-        {embed ? (
+      <div className="monitor" style={{ "--x": x } as CSSProperties}>
+        {playing ? (
           <Player item={item} />
         ) : (
           <>
-            <div className="side side-a">{layer(false)}</div>
-            <div className="side side-b">{layer(true)}</div>
+            {pair ? <canvas ref={plate} className="monitor-film" aria-hidden="true" /> : <><div className="side side-a">{layer(false)}</div><div className="side side-b">{layer(true)}</div></>}
             <span className="tag tag-a" aria-hidden="true">{item.beforeLabel}</span>
             <span className="tag tag-b" aria-hidden="true">{item.afterLabel}</span>
             <span className="blade" aria-hidden="true"><i /></span>
@@ -95,13 +139,8 @@ function Monitor({ item }: { item: Comparison }) {
         )}
       </div>
       <div className="monitor-foot">
-        {(dual || playable(item)) && (
-          <button type="button" className="btn btn-lit" onClick={() => (dual ? toggleSound() : setPlaying(!playing))}>
-            {dual ? (sound ? "Sound off" : "Play with sound") : embed ? "Back to the split" : "Play the reel"}
-          </button>
-        )}
-        {dual && <p>Drag the line across the video.</p>}
-        {illustrated && !embed && <p>Drag the line. This frame is an illustration; play the reel for the real cut.</p>}
+        {(full >= 0 || playable(item)) && <button type="button" className="btn btn-lit" onClick={() => (full >= 0 ? reels.show(full) : setPlaying(!playing))}>{playing ? "Back to the split" : "Play with sound"}</button>}
+        <p>{pair || dual || stills ? "Drag the line across the video." : "Drag the line. This frame is an illustration; play the reel for the real cut."}</p>
       </div>
     </div>
   );

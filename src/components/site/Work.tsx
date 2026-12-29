@@ -1,30 +1,36 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { lightCopy, parseVideo } from "@/lib/media";
+import { pairOf, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { FRAMES } from "@/lib/defaults";
-import { clamp, gsap, isPhone, MOTION_OK, reels, scroller, scrollTo, ScrollTrigger, useGSAP } from "./motion";
+import { makeClip, type Clip, type ClipSource } from "./clip";
+import { makeStage, type Stage } from "./gl";
+import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight } from "./motion";
 import Player, { playable } from "./Player";
 
-/** The stills in public/videos are the frame at three seconds, raw and finished alike: a reel waits on it until it has been cut. */
-const STILL = 3;
 /** Turn of the ring that brings card `i` to the front, measured the short way round. */
 const wrap = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
 
+/** What the ring needs of a project: one file with the raw take beside the finished edit when there is one. */
+const sourceOf = (p: Project): ClipSource | null => {
+  const v = parseVideo(p.videoUrl), pair = pairOf(p.videoUrl), still = p.coverUrl || p.posterUrl;
+  if (pair) return { film: `${pair}.mp4`, still: `${pair}.webp`, pair: true };
+  return still ? { film: v?.kind === "file" ? v.src : "", still, pair: false } : null;
+};
+
 /**
- * A ring of screens in the dark. It turns by itself, always to the right: each reel is carried to the front, holds there
- * while it plays, and moves on as the next one arrives from the left. On its way in it passes the playhead: raw on the left
- * of that line, finished on the right of it. A hand can drag the ring, and scrolling nudges it along.
- * Opening a reel plays it with sound.
+ * A ring of screens in the dark, all of it on one canvas. It turns by itself, always to the right: each reel is carried to
+ * the front, plays there, and moves on as the next one arrives from the left. On its way in it passes the playhead: raw on
+ * the left of that line, finished on the right of it. A hand can drag the ring, and scrolling nudges it along. Pressing the
+ * reel in front opens it with sound. Without motion, or without a canvas, the same reels are a plain grid.
  */
-export default function Work({ projects, raws }: { projects: Project[]; /** Still of the raw take, by project id. */ raws: Record<string, string> }) {
+export default function Work({ projects }: { projects: Project[] }) {
   const root = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<Project | null>(null);
   const total = projects.length;
   const list = projects.filter(playable);
-  // Few projects go round twice, so the ring is always full.
-  const ringOf = Array.from({ length: total ? Math.ceil(8 / total) : 0 }, () => projects).flat();
+  const hit = useRef<HTMLButtonElement>(null);
   const at = open ? list.indexOf(open) : -1;
   const titles = projects.map((p) => p.title).join("\n");
   useEffect(() => void (reels.titles = titles.split("\n")), [titles]);
@@ -44,116 +50,130 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const el = root.current!;
-        const head = el.querySelector<HTMLElement>(".work-head")!;
-        const pin = el.querySelector<HTMLElement>(".pin")!;
-        const planes = [...el.querySelectorAll<HTMLElement>(".plane")], n = planes.length;
-        const shades = planes.map((pl) => pl.querySelector<HTMLElement>(".shade")!);
-        const caps = [...el.querySelectorAll<HTMLElement>(".work-cap")];
-        const clips = planes.map((pl) => pl.querySelector("video"));
-        const raw = planes.map((pl) => pl.querySelector<HTMLElement>(".raw")), rawWas = raw.map(() => -1);
-        const line = el.querySelector<HTMLElement>(".playline")!;
-        const rail = el.querySelector<HTMLElement>(".rail")!;
-        const bars = [...rail.querySelectorAll<HTMLElement>("button")];
-        const phone = isPhone();
-        const times = clips.map((v, i) => () => { if (i === lead) bars[i % total].style.setProperty("--t", String((v!.currentTime / (v!.duration || 1)).toFixed(3))); });
-        clips.forEach((v, i) => v?.addEventListener("timeupdate", times[i]));
-        let lead = -1, dwell: ReturnType<typeof setTimeout>;
-        const run = (i: number, on: boolean) => {
-          const v = clips[i];
-          if (!v || on === !v.paused) return;
-          if (on) { v.muted = true; v.play().catch(() => {}); } else v.pause();
+        const head = el.querySelector<HTMLElement>(".work-head")!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = el.querySelector<HTMLCanvasElement>(".stage")!;
+        const caps = [...el.querySelectorAll<HTMLElement>(".work-cap")], line = el.querySelector<HTMLElement>(".playline")!, rail = el.querySelector<HTMLElement>(".rail")!;
+        const bars = [...rail.querySelectorAll<HTMLElement>("button")], front = hit.current!, prints = [...head.querySelectorAll<HTMLElement>(".print-fly")];
+        const n = total * Math.max(1, Math.ceil(8 / total)); // few projects go round twice, so the ring is always full
+        const mod = (i: number) => ((i % n) + n) % n;
+        let gl: Stage | null = null, clips: (Clip | null)[] = [], near = false, asked = false, drawn = false, dirty = true, lead = -1, dwell: ReturnType<typeof setTimeout>;
+        const flat = () => { el.dataset.flat = ""; ScrollTrigger.refresh(); };
+        /** The stage is built when the section is a screen or two away. */
+        const build = () => {
+          if (asked) return;
+          asked = true;
+          gl = makeStage(canvas, () => { clips.forEach((c) => c?.free()); gl = null; flat(); });
+          if (!gl) return flat();
+          clips = projects.map((p) => { const s = sourceOf(p); return s && gl ? makeClip(gl, pin, s, () => { dirty = true; }) : null; });
+          measure();
         };
         /* The ring: where it stands, a push it is still carrying, and a place it was told to go. */
-        const ring = { cur: -0.62, w: 0, to: null as number | null, held: false, wait: false, live: false, g: 0 };
-        const size = { W: 0, H: 0, h: 0, w: 0, P: 1200, cut: 0 };
+        const ring = { cur: -0.45, w: 0, to: null as number | null, held: false, wait: false, live: false, g: 0 };
+        const size = { W: 1, H: 1, h: 1, w: 1, P: 1200, cut: 0, x: 0, y: 0, Rx: 1, Rz: 1, up: 0 };
         const measure = () => {
-          const f = planes[0].firstElementChild as HTMLElement;
-          Object.assign(size, { W: pin.clientWidth, H: pin.clientHeight, h: f.clientHeight, w: f.clientWidth, P: parseFloat(getComputedStyle(pin).perspective) || 1200 });
-          // The playhead stands just before the front reel, measured from the middle of the view.
-          size.cut = -(size.w / 2 + Math.min(26, (size.W - size.w) * 0.09));
-          line.style.left = `${size.W / 2 + size.cut}px`;
+          const phone = isPhone(), W = pin.clientWidth, H = viewHeight(), h = front.offsetHeight, w = front.offsetWidth;
+          const Rx = phone ? W * 1.12 : Math.min(W * 0.58, h * 1.75);
+          // The playhead stands just before the front reel.
+          Object.assign(size, { W, H, h, w, P: phone ? 1000 : 1300, x: W / 2, y: front.offsetTop + h / 2, cut: W / 2 - w / 2 - Math.min(26, (W - w) * 0.09), Rx, Rz: phone ? W * 1.05 : Rx * 0.9, up: H * (phone ? 0.065 : 0.06) });
+          line.style.transform = `translate3d(${size.cut}px,0,0)`;
+          gl?.size();
+          dirty = true;
         };
         /** Screens scrolled since the scene was pinned. */
-        const into = () => clamp((scrollY - st.start) / innerHeight, -1, 99);
-        const lay = () => {
-          const { W, H, h } = size, g = ring.g, away = (1 - g) ** 2;
-          const Rx = phone ? W * 1.12 : Math.min(W * 0.58, h * 1.75), Rz = phone ? W * 1.05 : Rx * 0.9, up = phone ? H * 0.13 : H * 0.12;
-          planes.forEach((pl, i) => {
-            const d = wrap(i - ring.cur, n), a = (d / n) * Math.PI * 2 + away * 2.4, s = Math.sin(a), c = Math.cos(a);
-            const z = (c - 1) * Rz - away * 1500, o = clamp(g * 3 - (Math.abs(d) / n) * 1.4);
-            const x = -s * Rx * (1 + away), ry = -s * 56;
-            pl.style.transform = `translate3d(${x.toFixed(1)}px,${((c - 1) * up * 0.5).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg)`;
-            if (raw[i] && Math.abs(d) < 3) {
-              // Where the playhead crosses this turned, distant screen: solve its perspective for the point under the line.
-              const t = (ry * Math.PI) / 180, on = (size.cut * (size.P - z) - x * size.P) / (size.P * Math.cos(t) - size.cut * Math.sin(t));
-              const cut = Math.round(clamp(on / size.w + 0.5) * 1000) / 10;
-              if (cut !== rawWas[i]) { rawWas[i] = cut; raw[i]!.style.clipPath = `inset(0 ${(100 - cut).toFixed(1)}% 0 0)`; raw[i]!.style.visibility = cut > 0 ? "visible" : "hidden"; }
-            }
-            pl.style.opacity = o.toFixed(3);
-            pl.style.visibility = o < 0.01 ? "hidden" : "visible";
-            pl.style.zIndex = String(100 + Math.round(c * 50));
-            shades[i].style.opacity = (Math.min(0.88, (1 - c) * 1.15)).toFixed(3);
-            const front = ring.live && Math.abs(d) < 0.5;
-            if ((pl.dataset.front === "true") !== front) pl.dataset.front = String(front);
-            // The one in front plays; on a wide screen its neighbours do too. The next is fetched before its turn.
-            const v = clips[i];
-            if (v && ring.live && d > -0.5 && d < 1.2 && v.preload === "none") v.preload = "auto";
-            // It plays once the playhead has passed it, and returns to its still when it has gone round the back.
-            run(i, ring.live && reels.open < 0 && d < 0.05 && d > (phone ? -0.55 : -1.3));
-            if (v && d < -2 && v.currentTime > STILL && v.duration > STILL && Math.abs(v.currentTime - STILL) > 0.05) v.currentTime = STILL;
-          });
-          const now = ring.live ? ((Math.round(ring.cur) % n) + n) % n : -1;
-          if (now !== lead) {
-            lead = now;
-            bars.forEach((b, i) => { b.dataset.on = String(now >= 0 && i === now % total); b.style.removeProperty("--t"); });
-            clearTimeout(dwell);
-            if (now >= 0) dwell = setTimeout(() => mark(now % total), 2500);
-          }
-          const off = ring.cur - Math.round(ring.cur);
-          caps.forEach((cap, i) => {
-            const on = now >= 0 && i === now % total;
-            cap.style.opacity = on ? clamp(1.5 - Math.abs(off) * 3.6).toFixed(3) : "0";
-            if (on) cap.style.transform = `translate3d(${(off * 90).toFixed(1)}px,0,0)`;
-          });
-          line.style.opacity = String(clamp(g * 3 - 1.6));
-          line.style.transform = `scaleY(${clamp(g * 2 - 0.6).toFixed(3)})`;
-          rail.style.opacity = String(clamp(g * 3 - 2));
-          rail.style.visibility = ring.live ? "visible" : "hidden";
+        const into = () => clamp((scrollY - st.start) / size.H, -1, 99);
+        const spot = (i: number) => {
+          const d = wrap(i - ring.cur, n), away = (1 - ring.g) ** 2, a = (d / n) * Math.PI * 2 + away * 2.4, s = Math.sin(a), c = Math.cos(a);
+          return { d, c, x: size.x - s * size.Rx * (1 + away), y: size.y + (c - 1) * size.up, z: (c - 1) * size.Rz - away * 1500, ry: (-s * 56 * Math.PI) / 180 };
         };
+        reels.rect = (i) => {
+          if (!ring.live) return null;
+          const o = spot(mod(i)), k = size.P / (size.P - o.z);
+          return { left: size.x + (o.x - size.x) * k - (size.w / 2) * k * Math.cos(o.ry), width: size.w * k, bottom: size.y + (size.h / 2) * k };
+        };
+        const paint = (now: number) => {
+          if (!gl) return;
+          gl.begin(now);
+          const cards = Array.from({ length: n }, (_, i) => ({ i, ...spot(i) })).sort((a, b) => a.z - b.z);
+          for (const o of cards) {
+            const clip = clips[o.i % total], alpha = clamp(ring.g * 3 - (Math.abs(o.d) / n) * 1.4);
+            if (!clip || !clip.tex.w || alpha <= 0.01) continue;
+            const [raw, fin] = clip.boxes(size.w / size.h), q = { x: o.x, y: o.y, w: size.w, h: size.h, z: o.z, ry: o.ry, lens: size.P, eye: [size.x, size.y] as [number, number], raw: clip.tex, fin: clip.tex, rawBox: raw, finBox: fin, cut: size.cut, radius: 8 };
+            const lit = 1 - Math.min(0.88, (1 - o.c) * 1.15);
+            // What the floor gives back of each screen
+            if (Math.abs(o.d) < 2.6) gl.draw({ ...q, y: o.y + size.h + 8, shade: lit, alpha, mirror: 0.34 });
+            gl.draw({ ...q, shade: lit, alpha, edge: 0.12 * lit });
+          }
+          drawn = true;
+        };
+        /** Only the reel in front plays. The next one is fetched while it does, and the rest are let go of. */
+        const cast = () => {
+          if (!gl) return;
+          const on = mod(Math.round(ring.cur)), gap = ring.cur - Math.round(ring.cur), here = ring.live && near && reels.open < 0;
+          const now = here ? on % total : -1, next = here ? (on + 1) % total : -1;
+          clips.forEach((c, i) => {
+            if (!c) return;
+            if (i === now && gap > -0.06) c.play();
+            else if (i === now || i === next) { c.pause(); if (i === next) c.rewind(); if (here && !ring.held) c.load(); } else { c.pause(); c.rewind(); c.free(); }
+          });
+          if (now === lead) return;
+          lead = now;
+          bars.forEach((b, i) => { b.dataset.on = String(i === now); b.style.removeProperty("--t"); });
+          if (now >= 0) front.setAttribute("aria-label", `Play ${projects[now].title}`);
+          front.disabled = now < 0 || !playable(projects[now]);
+          clearTimeout(dwell);
+          if (now >= 0) dwell = setTimeout(() => mark(now), 2500);
+        };
+        const words = () => {
+          const off = ring.cur - Math.round(ring.cur), k = clamp(ring.g * 3 - 2);
+          caps.forEach((cap, i) => {
+            const on = i === lead ? clamp(1.5 - Math.abs(off) * 3.6) : 0;
+            cap.style.opacity = on.toFixed(2);
+            cap.style.visibility = on > 0 ? "visible" : "hidden";
+          });
+          front.style.opacity = clamp(1.4 - Math.abs(off) * 6).toFixed(2);
+          line.style.opacity = rail.style.opacity = k.toFixed(2);
+          rail.style.visibility = front.style.visibility = ring.live ? "visible" : "hidden";
+          if (lead >= 0) bars[lead].style.setProperty("--t", (clips[lead]?.at ?? 0).toFixed(2));
+        };
+        let titled = -9;
         const title = (s: number) => {
           const k = clamp(s / 0.7, -1, 1);
-          head.style.transform = `translate3d(0,0,${k > 0 ? k * 1100 : k * 260}px)`;
-          head.style.setProperty("--o", String(clamp(1 - (k - 0.25) * 2)));
-          head.style.visibility = k >= 0.8 ? "hidden" : "visible";
+          if (k === titled) return;
+          titled = k;
+          head.style.transform = `translate3d(0,0,0) scale(${(k > 0 ? 1 + k * k * 2.6 : 1 + k * 0.16).toFixed(4)})`;
+          head.style.opacity = clamp(1 - (k - 0.25) * 2).toFixed(3);
+          head.style.visibility = k >= 0.76 ? "hidden" : "visible";
         };
-        let wasY = scrollY, last = performance.now();
-        const turn = () => {
-          const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000), dy = scrollY - wasY;
-          last = now;
+        let wasY = scrollY, wasCur = 0;
+        const turn = (_: number, ms: number) => {
+          const dt = Math.min(0.05, ms / 1000), dy = scrollY - wasY;
           wasY = scrollY;
-          if (!near || document.hidden) return;
-          const s = into();
+          if (!near || document.hidden || "flat" in el.dataset) return;
+          const s = into(), g = clamp((s - 0.45) / 0.6);
           title(s);
-          const g = clamp((s - 0.45) / 0.6);
-          if (Math.abs(g - ring.g) > 0.0004) ring.g += (g - ring.g) * Math.min(1, dt * 9); else ring.g = g;
-          const live = ring.g > 0.55 && s < 90;
-          ring.live = live;
+          ring.g = damp(ring.g, g, 9, dt);
+          ring.live = ring.g > 0.55 && !!gl;
           const was = ring.cur;
-          if (live && !ring.held) {
-            const f = Math.sin(Math.PI * ring.cur) ** 2;
+          if (ring.live && !ring.held) {
             if (ring.to !== null) {
-              ring.cur += (ring.to - ring.cur) * Math.min(1, dt * 4.2);
+              ring.cur = damp(ring.cur, ring.to, 4.2, dt);
               if (Math.abs(ring.to - ring.cur) < 0.012) ring.to = null;
             } else {
               ring.w *= Math.exp(-dt * 3.2);
               // Slow while a reel is in front, quick between two: about four and a half seconds each.
-              const auto = reels.open >= 0 || ring.wait ? 0 : 0.64 * (0.07 + 1.6 * f);
-              ring.cur += (auto + ring.w) * dt + clamp(dy / innerHeight, -0.2, 0.2) * 0.45;
+              const auto = reels.open >= 0 || ring.wait ? 0 : 0.64 * (0.07 + 1.6 * Math.sin(Math.PI * ring.cur) ** 2);
+              ring.cur += (auto + ring.w) * dt + clamp(dy / size.H, -0.2, 0.2) * 0.45;
             }
           }
-          reels.cur = live ? ring.cur : -9;
+          reels.cur = ring.live ? ring.cur : -9;
           reels.flow = (ring.cur - was) / Math.max(dt, 0.008);
-          if (ring.g > 0 || g > 0) lay();
+          cast();
+          if (ring.g <= 0) { if (drawn) { gl?.begin(performance.now()); drawn = false; words(); } return; }
+          const film = clips.reduce((x, c) => c?.update() || x, false);
+          if (!film && !dirty && ring.cur === wasCur && ring.g === g) return;
+          dirty = false;
+          wasCur = ring.cur;
+          paint(performance.now());
+          words();
         };
         // A hand on the ring: sideways turns it, up and down still scrolls the page.
         const grip = { id: -1, x: 0, at: 0, moved: 0, vx: 0, t: 0 };
@@ -183,26 +203,30 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
         };
         const click = (e: MouseEvent) => { if (grip.moved > 8) { e.preventDefault(); e.stopPropagation(); grip.moved = 0; } };
         // A mouse resting on the front reel, or the keyboard being on it, holds the ring still.
-        const over = (e: PointerEvent) => { if (e.pointerType === "mouse") ring.wait = !!(e.target as Element).closest?.('.plane[data-front="true"] .frame'); };
-        const leave = () => { ring.wait = false; };
+        const hold = (e: PointerEvent) => { if (e.pointerType === "mouse") ring.wait = true; };
+        const loose = () => { ring.wait = false; };
+        const focus = () => { if (front.matches(":focus-visible")) ring.wait = true; };
+        const none = (e: Event) => e.preventDefault();
         pin.addEventListener("pointerdown", down);
         pin.addEventListener("pointermove", drag);
         pin.addEventListener("pointerup", drop);
         pin.addEventListener("pointercancel", drop);
         pin.addEventListener("click", click, true);
-        pin.addEventListener("pointerover", over);
-        pin.addEventListener("pointerleave", leave);
-        pin.addEventListener("dragstart", (e) => e.preventDefault());
-        let near = false;
-        const seen3 = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; } });
-        const prints = [...head.querySelectorAll<HTMLElement>(".print-fly")];
+        pin.addEventListener("dragstart", none);
+        front.addEventListener("pointerenter", hold);
+        front.addEventListener("pointerleave", loose);
+        front.addEventListener("focus", focus);
+        front.addEventListener("blur", loose);
+
         const come = gsap.timeline({ defaults: { ease: "power3.out", duration: 1 }, scrollTrigger: { trigger: el, start: "top 80%", end: "top -12%", scrub: 0.4 } });
-        prints.forEach((m, i) => come.fromTo(m, { xPercent: [-260, 260, 0][i % 3], yPercent: i % 3 === 2 ? -260 : 0, rotationY: [-80, 80, 0][i % 3], rotationX: i % 3 === 2 ? 70 : 0, transformPerspective: 900 }, { xPercent: 0, yPercent: 0, rotationY: [14, -14, 0][i % 3], rotationX: 0 }, i * 0.09));
-        gsap.ticker.add(turn);
-        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: () => { measure(); lay(); } });
+        prints.forEach((m, i) => come.fromTo(m, { xPercent: [-260, 260, 0][i % 3], yPercent: i % 3 === 2 ? -260 : 0, rotation: [-14, 14, 0][i % 3] }, { xPercent: 0, yPercent: 0, rotation: [-3, 3, 0][i % 3] }, i * 0.09));
+        const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: measure });
+        const early = ScrollTrigger.create({ trigger: el, start: "top 260%", once: true, onEnter: build });
+        const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; dirty = true; if (!near) { reels.cur = -9; ring.live = false; cast(); } } });
         measure();
         title(into());
-        lay();
+        words();
+        gsap.ticker.add(turn);
         /** Bring a project to the front, the short way round. */
         const bring = (i: number) => {
           const at = ring.cur, card = ((i % total) + total) % total;
@@ -212,39 +236,30 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
           ring.w = 0;
         };
         reels.go = (i) => {
-          const y = st.start + innerHeight * 1.2;
-          if (scrollY < y - innerHeight * 0.12 || scrollY > st.end) scrollTo(y);
+          const y = st.start + size.H * 1.2;
+          if (scrollY < y - size.H * 0.12 || scrollY > st.end) scrollTo(y);
           bring(i);
         };
-        // Tabbing to a frame turns the ring to it, and holds it there.
-        const focus = (e: FocusEvent) => {
-          const i = planes.indexOf((e.target as HTMLElement).closest(".plane") as HTMLElement);
-          if (i < 0 || !(e.target as HTMLElement).matches(":focus-visible")) return;
-          reels.go(i);
-          ring.wait = true;
-        };
-        const blur = () => { ring.wait = false; };
-        el.addEventListener("focusin", focus);
-        el.addEventListener("focusout", blur);
         return () => {
-          el.removeEventListener("focusin", focus);
-          el.removeEventListener("focusout", blur);
+          clearTimeout(dwell);
           pin.removeEventListener("pointerdown", down);
           pin.removeEventListener("pointermove", drag);
           pin.removeEventListener("pointerup", drop);
           pin.removeEventListener("pointercancel", drop);
           pin.removeEventListener("click", click, true);
-          pin.removeEventListener("pointerover", over);
-          pin.removeEventListener("pointerleave", leave);
-          clearTimeout(dwell);
-          clips.forEach((v, i) => v?.removeEventListener("timeupdate", times[i]));
-          reels.cur = -9;
-          clips.forEach((_, i) => run(i, false));
-          st.kill();
-          seen3.kill();
+          pin.removeEventListener("dragstart", none);
+          front.removeEventListener("pointerenter", hold);
+          front.removeEventListener("pointerleave", loose);
+          front.removeEventListener("focus", focus);
+          front.removeEventListener("blur", loose);
           gsap.ticker.remove(turn);
+          [st, early, see].forEach((x) => x.kill());
           come.kill();
-          [head, rail, line, ...planes, ...caps, ...shades, ...raw.filter((r) => !!r)].forEach((n) => n.removeAttribute("style"));
+          reels.cur = -9;
+          reels.rect = () => null;
+          clips.forEach((c) => c?.dispose());
+          gl?.dispose();
+          [head, rail, line, front, ...caps].forEach((x) => x.removeAttribute("style"));
         };
       });
     },
@@ -255,7 +270,6 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
   const show = (p: Project) => {
     setOpen(p);
     dialog.current?.showModal();
-    scroller.lenis?.stop();
   };
   reels.show = (i) => show(projects[i]);
   return (
@@ -268,21 +282,22 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
           </div>
           <h2 id="work-title">Selected work</h2>
         </div>
-        {ringOf.map((p, i) => {
-          const still = p.coverUrl || p.posterUrl, copy = i >= total;
-          return (
-            <article key={`${p.id}-${i}`} className="plane" aria-label={copy ? undefined : p.title} aria-hidden={copy || undefined} data-copy={copy || undefined}>
-              <button type="button" className="frame" data-tilt="" data-say={playable(p) ? "Play" : undefined} tabIndex={copy ? -1 : undefined} onClick={() => show(p)} aria-label={`Play ${p.title}`} disabled={!playable(p)}>
-                <Cover p={p} />
+        <canvas className="stage" aria-hidden="true" />
+        <button ref={hit} type="button" className="hit" data-say="Play" onClick={() => { const i = Math.round(reels.cur); if (reels.cur > -5) show(projects[((i % total) + total) % total]); }}>
+          <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>Play with sound</span>
+        </button>
+        <ul className="flat">
+          {projects.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => show(p)} disabled={!playable(p)} aria-label={`Play ${p.title}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {raws[p.id] && <img className="raw" src={raws[p.id]} alt="" loading="lazy" decoding="async" />}
-                <span className="shade" aria-hidden="true" />
-                {playable(p) && <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>{parseVideo(p.videoUrl)?.kind === "file" ? "Play with sound" : "Play"}</span>}
+                {(p.coverUrl || p.posterUrl) && <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" decoding="async" />}
               </button>
-              {still && <span className="mirror" aria-hidden="true" style={{ backgroundImage: `url("${still}")` }} />}
-            </article>
-          );
-        })}
+              <h3>{p.title}</h3>
+              <p>{p.description}</p>
+            </li>
+          ))}
+        </ul>
         <span className="playline" aria-hidden="true"><svg viewBox="0 0 24 30"><path d="M2 0h20a2 2 0 0 1 2 2v15L12 30 0 17V2a2 2 0 0 1 2-2z" /></svg></span>
         <ol className="rail" aria-label="Videos">
           {projects.map((p, i) => <li key={p.id}><button type="button" onClick={() => reels.go(i)} aria-label={`Go to ${p.title}, ${i + 1} of ${total}`}><i /></button></li>)}
@@ -297,7 +312,7 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
           ))}
         </div>
       </div>
-      <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => { setOpen(null); scroller.lenis?.start(); }} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()} data-lenis-prevent>
+      <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => setOpen(null)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         {open && (
           <div className="screening-in">
             <div className="screening-bar">
@@ -312,13 +327,4 @@ export default function Work({ projects, raws }: { projects: Project[]; /** Stil
       </dialog>
     </section>
   );
-}
-
-function Cover({ p }: { p: Project }) {
-  const v = parseVideo(p.videoUrl);
-  const still = p.coverUrl || p.posterUrl;
-  if (v?.kind === "file") return <video src={lightCopy(v.src)} poster={still || undefined} muted loop playsInline preload={still ? "none" : "metadata"} tabIndex={-1} aria-hidden="true" />;
-  // eslint-disable-next-line @next/next/no-img-element
-  if (still) return <img src={still} alt="" loading="lazy" />;
-  return <span className="slate" aria-hidden="true" />;
 }

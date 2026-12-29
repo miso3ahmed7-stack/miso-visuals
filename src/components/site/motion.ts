@@ -2,7 +2,6 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import type Lenis from "lenis";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -24,11 +23,15 @@ export const whenIdle = (fn: () => void) => { if ("requestIdleCallback" in windo
 export const isPhone = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 860px)").matches;
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-/** Shared between the scenes and the light behind them. */
-export const stage = {
-  /** True while an opaque section fills the screen, so the GPU can rest. */
-  covered: false,
+let probe: HTMLElement | null = null;
+/** Height of the view with the browser's bars showing. It never changes while scrolling, so nothing laid out from it can jump. */
+export const viewHeight = () => {
+  if (!probe) { probe = document.createElement("i"); probe.className = "probe"; document.body.append(probe); }
+  return probe.offsetHeight || innerHeight;
 };
+
+/** Follow a value smoothly, at the same speed whatever the frame rate. */
+export const damp = (v: number, to: number, rate: number, dt: number) => { const x = v + (to - v) * (1 - Math.exp(-rate * dt)); return Math.abs(to - x) < 1e-4 ? to : x; };
 
 /** The playhead of the opening: where it stands across the view (percent) and how far the camera has walked in (0-1). */
 export const cutline = { x: 50, walk: 0 };
@@ -45,14 +48,14 @@ export const reels = {
   open: -1,
   /** 0–1 through the open video. */
   played: 0,
+  /** Where card `i` of the ring stands on the screen right now. */
+  rect: (() => null) as (i: number) => { left: number; width: number; bottom: number } | null,
   /** Bring a video to the front of the ring / open it in the player. */
   go: (() => {}) as (i: number) => void,
   show: (() => {}) as (i: number) => void,
 };
 
-export const scroller: { lenis: Lenis | null } = { lenis: null };
 export function scrollTo(target: string | number) {
-  if (scroller.lenis) scroller.lenis.scrollTo(target, { duration: 1.6 });
-  else window.scrollTo({ top: typeof target === "number" ? target : (document.querySelector(target)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: reducedMotion() ? "auto" : "smooth" });
+  window.scrollTo({ top: typeof target === "number" ? target : (document.querySelector(target)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 export { gsap, ScrollTrigger, useGSAP };

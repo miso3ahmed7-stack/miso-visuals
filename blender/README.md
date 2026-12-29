@@ -10,3 +10,5 @@ The opening: `python room.py tall fin bg` and so on render the cutting room twic
 Phones draw no live 3D. The team scene is filmed for them: build with `NEXT_PUBLIC_CAPTURE=1`, serve on port 3600, run `film-team-scene.js` (Playwright), and save its 96 frames as webp in `public/desk`.
 
 The guide on phones: `film-guide.js` records the live robot frame by frame into `raw/`, `post_guide.py` finds the cleanest loop in each move, writes `public/guide/*.webp` and prints the table that goes into `src/components/site/guide-film.ts`.
+
+The robot itself is `robot/guide-scene.ts` (three.js, not part of the site): bundle it with esbuild for `film-guide.js`.
