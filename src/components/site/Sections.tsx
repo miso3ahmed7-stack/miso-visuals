@@ -52,7 +52,7 @@ export function About({ s }: { s: SiteSettings }) {
       <section ref={root} id="about" aria-labelledby="about-title">
         <div className="stand" data-scene="portrait">
           <div className="pin">
-            <Lamps />
+            <Lamps set="stand" at=".stand" />
             <h2 id="about-title"><span className="stand-a">{names.join(" ")}</span> <span className="stand-b">{last}</span></h2>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="stand-man" src={s.about.imageUrl} alt={s.about.imageAlt} loading="lazy" />
@@ -100,6 +100,7 @@ export function Contact({ s }: { s: SiteSettings }) {
   );
   return (
     <section ref={root} id="contact" data-scene="contact" className="contact" aria-labelledby="contact-title">
+      <Lamps set="finale" at=".contact" />
       <h2 id="contact-title"><Flip text={c.headlineLine1} /><br /><Flip text={c.headlineLine2} /></h2>
       <div className="contact-in">
         <div className="contact-side" data-rise="">

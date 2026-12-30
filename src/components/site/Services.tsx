@@ -2,6 +2,7 @@
 import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import Flip from "./Flip";
+import Lamps from "./Lamps";
 import { clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
 
 /** A frame of finished work for each service (public/frames), in the order of the services. */
@@ -35,6 +36,7 @@ export default function Services({ s }: { s: SiteSettings }) {
             const calm = (1 - clamp(Math.abs(d) * 1.6)) * (1 - arrive);
             const rx = arrive * 34 + out * 16 + Math.sin(t * 0.9) * 1.6 * calm, ry = out * -52 + Math.sin(t * 0.7 + 1) * 3.4 * calm, rz = out * -11;
             card.style.transform = `perspective(1300px) translate3d(${(out * -88).toFixed(2)}%,${(back * lift - out * 16 + arrive * back * 26).toFixed(2)}%,${(back * -170 + out * 260).toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
+            card.style.setProperty("--s", `${(ry * -3.2 + rz * 2 + (1 - clamp(d)) * 40 + 30).toFixed(1)}%`);
             card.style.opacity = (clamp((3.2 - d) * 3) * clamp((1 - k) * 3)).toFixed(3);
             shades[i].style.opacity = (Math.min(0.8, back * 0.42)).toFixed(3);
             shots[i].style.transform = `translate3d(0,${(clamp(d, -1, 1) * -5).toFixed(2)}%,0) scale(1.12)`;
@@ -54,6 +56,7 @@ export default function Services({ s }: { s: SiteSettings }) {
   return (
     <section ref={root} id="services" data-scene="services" className="services" style={{ "--n": n } as CSSProperties} aria-labelledby="services-title">
       <div className="pin">
+        <Lamps set="deck" at=".services" />
         <h2 id="services-title"><Flip text="What we do" /></h2>
         <ul>
           {s.services.map((x, i) => (

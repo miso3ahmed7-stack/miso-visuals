@@ -4,8 +4,8 @@ import { pairOf, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import { makeClip, type Clip } from "./clip";
 import Flip from "./Flip";
-import { AIR, makeStage, type Stage } from "./gl";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight } from "./motion";
+import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
+import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
 
 const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
 /** Seconds after a take arrives: it stands raw, the cut runs over it, the finished edit is held, then the line waits for a hand. */
@@ -34,7 +34,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         const caps = [...el.querySelectorAll<HTMLElement>(".take-cap")], tags = [...el.querySelectorAll<HTMLElement>(".tags span")], bars = [...el.querySelectorAll<HTMLElement>(".picker button")];
         const takes = items.map(() => ({ x: 100, t: 0, done: false }));
         const clips: ({ raw: Clip; fin: Clip } | null)[] = items.map(() => null);
-        let gl: Stage | null = null, near = false, asked = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, seen = "", run = 1;
+        let gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, seen = "", run = 1;
         const size = { H: 1, step: 1, x: 0, y: 0, w: 1, h: 1, P: 1200 };
         const measure = () => {
           let x = 0, y = 0;
@@ -52,7 +52,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           return (clips[j] = { fin, raw: pair ? fin : one("", c.beforePosterUrl, false) });
         };
         const build = () => {
-          if (asked) return;
+          if (asked || gone) return;
           asked = true;
           gl = makeStage(canvas, () => { gl = null; flat(); });
           if (!gl) return flat();
@@ -91,13 +91,25 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           if (!gl) return;
           const { x, y, w, h, P } = size, away = (1 - g) ** 2;
           const cur = front + off - away * 3, z = -away * 1500 - Math.sin(Math.PI * Math.min(1, Math.abs(off) * 2)) * w * 0.35 - Math.abs(off) * w * 0.3, sweep = !takes[front].done && takes[front].t > SHOW.raw && takes[front].t < SHOW.cut;
-          gl.begin(performance.now(), ms);
-          const lit = clamp(g * 2 - 1);
+          const lit = clamp(g * 2 - 1), busy = Math.min(1, Math.abs(off) * 2.4), GREEN: Light["color"] = [0.25, 1, 0.58], c0 = clips[front]?.fin, calm = isPhone() ? 0.55 : 1;
+          // The room takes the colours of whatever is on the block: the finished ones as they are uncovered.
+          const box = c0?.boxes(w / h)[takes[front].x > 60 ? 0 : 1];
+          gl.begin(performance.now(), ms, {
+            lights: [
+              { kind: "beam", x: x - w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: -0.3 + Math.sin(t * 0.3) * 0.04, color: [1, 0.8, 0.54], power: AIR.beam * strike(lit, 0, 3) },
+              { kind: "beam", x: x + w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: 0.3 + Math.sin(t * 0.3) * 0.04, color: [0.5, 1, 0.8], power: AIR.beam * 0.9 * strike(lit, 1, 3) },
+              { kind: "halo", x, y, w, h, color: [0.45, 1, 0.72], power: AIR.halo * 0.6 * (0.2 + 0.8 * (1 - takes[front].x / 100)) * lit * (1 - Math.abs(off)) },
+              { kind: "pool", x, y: y + h * 0.56, w: w * 3, h: h * 0.24, color: [0.7, 1, 0.82], power: AIR.pool * 0.6 * lit * calm },
+            ],
+            spill: c0 && box ? [
+              { tex: c0.tex, box, x, y, w: w * 1.05, h, power: AIR.spill * lit },
+              { tex: c0.tex, box, x, y: y + h * 0.56, w: w * 1.3, h: h * 0.04, power: AIR.spill * 0.8 * lit * calm, grow: 0.8 },
+            ] : [],
+          });
+          gl.pour();
           gl.light([
-            { kind: "beam", x: x - w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: -0.3 + Math.sin(t * 0.3) * 0.04, color: [1, 0.8, 0.54], power: AIR.beam * lit },
-            { kind: "beam", x: x + w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: 0.3 + Math.sin(t * 0.3) * 0.04, color: [0.5, 1, 0.8], power: AIR.beam * 0.9 * lit },
-            { kind: "halo", x, y, w, h, color: [0.45, 1, 0.72], power: AIR.halo * (0.35 + 0.65 * (1 - takes[front].x / 100)) * lit * (1 - Math.abs(off)) },
-            { kind: "pool", x, y: y + h * 0.56, w: w * 3, h: h * 0.24, color: [0.7, 1, 0.82], power: AIR.pool * 0.6 * lit },
+            { kind: "ring", x, y: y - h * 0.6, w: w * 2.3, h: w * 0.42, color: GREEN, power: AIR.ring * (0.7 + busy * 0.5) * strike(lit, 2, 3) * calm },
+            { kind: "ring", x, y: y + h * 0.53, w: w * 2.1, h: w * 0.4, color: GREEN, power: AIR.ring * (0.55 + busy * 0.5) * strike(lit, 2, 3) },
           ]);
           // Sides that face the viewer, the most turned away first.
           const sides = [];
@@ -123,8 +135,16 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
             if (fw > 1) gl.draw({ ...base, ...both, finBox: [fin[0] + fin[2] * cutAt, fin[1], fin[2] * (1 - cutAt), fin[3]], x: s1.x, z: s1.z, w: fw, cut: -9, edge: 0.16 * shade });
             if (live) edge = line;
           }
+          // Light tubes along the edges of the block; they flare while it turns.
+          const lines: Light[] = [], at_ = (a: number, lx: number) => { const s = spot(a, lx, 3, z), k = P / (P - s.z); return { x: s.sx, a: y - (h / 2 + 3) * k, b: y + (h / 2 + 3) * k }; };
+          for (const { a } of sides) {
+            const l = at_(a, -w / 2), r = at_(a, w / 2), pw = lit * (0.28 + busy * 0.8) * clamp(Math.cos(a) + 0.35);
+            lines.push(tube(l.x, l.a, r.x, r.a, GREEN, pw), tube(l.x, l.b, r.x, r.b, GREEN, pw), tube(l.x, l.a, l.x, l.b, GREEN, pw), tube(r.x, r.a, r.x, r.b, GREEN, pw));
+          }
+          gl.light(lines);
+          gl.dust({ x, y, w: w * 1.9, h: h * 0.8, power: AIR.dust * lit, shift: (front + off) * 0.22 });
           const show = clamp(1 - Math.abs(off) * 5) * clamp(g * 5 - 4) * clamp((100 - takes[front].x) * 0.5);
-          if (sweep) gl.light([{ kind: "halo", x: edge, y, w: 4, h, color: [0.25, 1, 0.55], power: 0.55 }]);
+          if (sweep) gl.light([{ kind: "halo", x: edge, y, w: 4, h, color: GREEN, power: 0.8 }, { kind: "streak", x: edge, y: y - h * 0.18, w: w * 3.4, h: h * 0.36, color: GREEN, power: 0.85 }]);
           blade.style.transform = `translate3d(${(edge - x + w / 2).toFixed(1)}px,0,0)`;
           blade.style.opacity = show.toFixed(2);
           blade.dataset.held = String(takes[front].done);
@@ -165,7 +185,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         const pull = () => { if (lead < 0) return; const o = takes[lead]; o.done = true; o.x = +hand.value; };
         hand.addEventListener("input", pull);
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: (x) => { run = x.end - x.start; measure(); } });
-        const early = ScrollTrigger.create({ trigger: el, start: "top 240%", once: true, onEnter: build });
+        const early = ScrollTrigger.create({ trigger: el, start: "top 240%", once: true, onEnter: () => whenIdle(build) });
         const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; if (!near) clips.forEach((c) => { c?.fin.pause(); c?.fin.free(); }); } });
         // One swipe, one project. Set well before the scene arrives, because where a swipe ends is decided as it begins.
         const hold = ScrollTrigger.create({ trigger: el, start: "top 220%", end: "bottom -60%", onToggle: (x) => document.documentElement.toggleAttribute("data-stops", x.isActive) });
@@ -173,6 +193,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         go.current = (k) => scrollTo(st.start + size.step * k);
         gsap.ticker.add(tick);
         return () => {
+          gone = true;
           gsap.ticker.remove(tick);
           hand.removeEventListener("input", pull);
           document.documentElement.removeAttribute("data-stops");

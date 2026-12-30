@@ -2,6 +2,7 @@
 import { useRef, type CSSProperties } from "react";
 import type { Listed } from "@/lib/types";
 import Flip from "./Flip";
+import Lamps from "./Lamps";
 import Shot from "./Shot";
 import { clamp, glide, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
 
@@ -47,6 +48,7 @@ export default function Process({ steps }: { steps: Listed[] }) {
   return (
     <section ref={root} id="process" data-scene="timeline" className="process" style={{ "--steps": steps.length } as CSSProperties} aria-labelledby="process-title">
       <div className="pin">
+        <Lamps set="shot" at=".process" />
         <h2 id="process-title"><Flip text="From idea to final cut" /></h2>
         <Shot steps={steps.length} />
         <div className="reel">

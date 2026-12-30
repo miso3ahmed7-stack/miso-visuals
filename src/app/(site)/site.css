@@ -319,13 +319,15 @@ html[data-light] .hud-bar { background: rgb(11 17 14 / 0.3); }
 /* Services: a deck in space. Without motion it is a plain list of the same cards. */
 .services { position: relative; height: calc((var(--n) - 1) * 62vh + 100vh); }
 .services .pin { padding: calc(clamp(88px, 13svh, 130px)) var(--gut) 0; }
-.services h2 { text-align: center; }
+.services h2 { position: relative; text-align: center; }
 .services ul { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: clamp(190px, 31svh, 320px); bottom: calc(clamp(40px, 8svh, 90px) + var(--bar)); }
 .svc { position: absolute; inset: 0; margin: auto; width: min(1040px, 100vw - 2 * var(--gut)); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); overflow: hidden; border: 1px solid rgb(238 243 239 / 0.2); border-radius: 10px; background: #0f1512; backface-visibility: hidden; }
 .svc-shot { position: relative; grid-column: 2; grid-row: 1; overflow: hidden; background: #0a0e0c; }
 .svc-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%; }
 .svc > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: clamp(22px, 3.4vw, 52px); }
 .svc > i { position: absolute; inset: 0; background: #000; opacity: 0; will-change: opacity; pointer-events: none; }
+/* A lamp glides over the glass as the card turns. */
+.svc::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 38%, rgb(210 255 230 / 0.17) 49%, rgb(255 255 255 / 0.05) 53%, transparent 62%) var(--s, 50%) 0 / 260% 100% no-repeat; }
 .svc h3 { font-size: clamp(2rem, 4vw, 4.2rem); }
 .svc p { max-width: 38ch; color: #c6d0ca; }
 
@@ -413,6 +415,8 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 
 /* Contact */
 .contact { position: relative; min-height: 100vh; padding: 18vh var(--gut) 28px; }
+.contact { isolation: isolate; }
+.contact > .stage { z-index: -1; inset: 0 0 auto; height: 100vh; height: 100lvh; mask-image: linear-gradient(#000 62%, transparent); }
 .contact h2 { font-size: min(6.3vw, 7rem); letter-spacing: -0.055em; }
 .contact-in { transform-origin: 50% 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 7vw, 120px); margin-top: 10vh; }
 .contact-side > p:first-child { max-width: 30ch; font-size: clamp(1.1rem, 1.5vw, 1.5rem); line-height: 1.4; }

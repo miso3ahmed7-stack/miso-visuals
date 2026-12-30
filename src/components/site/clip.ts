@@ -6,6 +6,11 @@ export const spare = () => {
   return !!c && (c.saveData === true || /2g/.test(c.effectiveType ?? ""));
 };
 
+/** Pictures go to the graphics chip one per frame, so several arriving together never hold up a scroll. */
+const line: (() => void)[] = [];
+const next_ = () => { line.shift()?.(); if (line.length) requestAnimationFrame(next_); };
+const inTurn = (f: () => void) => { if (line.push(f) === 1) requestAnimationFrame(next_); };
+
 export type ClipSource = {
   /** A video with the raw take in its left half and the finished edit in its right half, or just the finished edit. */
   film: string; still: string; pair: boolean;
@@ -18,7 +23,7 @@ export type ClipSource = {
 export function makeClip(stage: Stage, host: HTMLElement, src: ClipSource, onStill: () => void) {
   const tex: Tex = stage.tex();
   let v: HTMLVideoElement | null = null, bmp: ImageBitmap | null = null, fresh = false, moved = false, dead = false, want = false, token = 0, cost = 0, taken = 0, last = 0;
-  void picture(src.still, innerWidth < 861 && src.pair ? 1080 : undefined).then((b) => { if (dead) return b.close(); bmp = b; stage.fill(tex, b, b.width, b.height); onStill(); }).catch(() => {});
+  void picture(src.still, innerWidth < 861 && src.pair ? 1080 : undefined).then((b) => inTurn(() => { if (dead) return b.close(); bmp = b; stage.fill(tex, b, b.width, b.height); onStill(); })).catch(() => {});
   const next = () => {
     const x = v as (HTMLVideoElement & { requestVideoFrameCallback?: (f: () => void) => number }) | null, t = token;
     if (x?.requestVideoFrameCallback) x.requestVideoFrameCallback(() => { if (t !== token) return; fresh = true; next(); });
