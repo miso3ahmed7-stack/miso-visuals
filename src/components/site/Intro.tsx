@@ -55,7 +55,7 @@ export default function Intro({ text }: { text: string }) {
           eye.x = damp(eye.x, eye.tx, 4, dt);
           eye.y = damp(eye.y, eye.ty, 4, dt);
           const { W, H, w, rx, ry } = view, span = DEEP + LENS * 0.8, cx = W / 2 + eye.x * W * 0.09, cy = H / 2 + eye.y * H * 0.07;
-          gl.begin(performance.now());
+          gl.begin(performance.now(), ms);
           const all = Array.from({ length: N }, (_, i) => ({ i, z: ((((i * span) / N + fly) % span) + span) % span - DEEP })).sort((a, b) => a.z - b.z);
           for (const { i, z } of all) {
             const t = tex[(i * 5) % tex.length], a = i * 2.39996 + 0.7, c = Math.cos(a), s = Math.sin(a);

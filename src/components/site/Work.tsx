@@ -4,7 +4,7 @@ import { pairOf, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { FRAMES } from "@/lib/defaults";
 import { makeClip, type Clip, type ClipSource } from "./clip";
-import { makeStage, type Stage } from "./gl";
+import { AIR, makeStage, type Stage } from "./gl";
 import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight } from "./motion";
 import Player, { playable } from "./Player";
 
@@ -89,17 +89,32 @@ export default function Work({ projects }: { projects: Project[] }) {
           const o = spot(mod(i)), k = size.P / (size.P - o.z);
           return { left: size.x + (o.x - size.x) * k - (size.w / 2) * k * Math.cos(o.ry), width: size.w * k, bottom: size.y + (size.h / 2) * k };
         };
-        const paint = (now: number) => {
+        const paint = (now: number, ms: number) => {
           if (!gl) return;
-          gl.begin(now);
+          gl.begin(now, ms);
           const cards = Array.from({ length: n }, (_, i) => ({ i, ...spot(i) })).sort((a, b) => a.z - b.z);
+          // A lamp over the front of the stage. The nearest screens stand in front of its light, so none of them is veiled.
+          const { x, y, w, h } = size, a = clamp(ring.g * 2 - 1);
+          let lamp = false;
           for (const o of cards) {
+            if (!lamp && o.c > 0.55) {
+              lamp = true;
+              gl.light([
+                { kind: "beam", x: x - w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: -0.3, color: [1, 0.8, 0.54], power: AIR.beam * a },
+                { kind: "beam", x: x + w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: 0.3, color: [0.5, 1, 0.8], power: AIR.beam * 0.8 * a },
+                { kind: "halo", x, y, w, h, color: [0.8, 0.9, 1], power: AIR.halo * 0.7 * a },
+                { kind: "pool", x, y: y + h * 0.56, w: w * 3, h: h * 0.26, color: [1, 0.78, 0.5], power: AIR.pool * 0.6 * a },
+                // the lamps themselves, drawn out on the wet floor
+                { kind: "pool", x: x - w * 0.86, y: y + h * 0.7, w: w * 0.34, h: h * 0.5, color: [1, 0.78, 0.5], power: AIR.pool * 0.55 * a },
+                { kind: "pool", x: x + w * 0.86, y: y + h * 0.7, w: w * 0.34, h: h * 0.5, color: [0.4, 1, 0.74], power: AIR.pool * 0.45 * a },
+              ]);
+            }
             const clip = clips[o.i % total], alpha = clamp(ring.g * 3 - (Math.abs(o.d) / n) * 1.4);
             if (!clip || !clip.tex.w || alpha <= 0.01) continue;
             const [raw, fin] = clip.boxes(size.w / size.h), q = { x: o.x, y: o.y, w: size.w, h: size.h, z: o.z, ry: o.ry, lens: size.P, eye: [size.x, size.y] as [number, number], raw: clip.tex, fin: clip.tex, rawBox: raw, finBox: fin, cut: size.cut, radius: 8 };
             const lit = 1 - Math.min(0.88, (1 - o.c) * 1.15);
             // What the floor gives back of each screen
-            if (Math.abs(o.d) < 2.6) gl.draw({ ...q, y: o.y + size.h + 8, shade: lit, alpha, mirror: 0.34 });
+            if (Math.abs(o.d) < 2.6) gl.draw({ ...q, y: o.y + size.h + 8, shade: lit, alpha, mirror: 0.62 });
             gl.draw({ ...q, shade: lit, alpha, edge: 0.12 * lit });
           }
           drawn = true;
@@ -167,12 +182,12 @@ export default function Work({ projects }: { projects: Project[] }) {
           reels.cur = ring.live ? ring.cur : -9;
           reels.flow = (ring.cur - was) / Math.max(dt, 0.008);
           cast();
-          if (ring.g <= 0) { if (drawn) { gl?.begin(performance.now()); drawn = false; words(); } return; }
+          if (ring.g <= 0) { if (drawn) { gl?.begin(performance.now(), ms); drawn = false; words(); } return; }
           const film = clips.reduce((x, c) => c?.update() || x, false);
           if (!film && !dirty && ring.cur === wasCur && ring.g === g) return;
           dirty = false;
           wasCur = ring.cur;
-          paint(performance.now());
+          paint(performance.now(), ms);
           words();
         };
         // A hand on the ring: sideways turns it, up and down still scrolls the page.

@@ -5,6 +5,7 @@ import type { SiteSettings } from "@/lib/types";
 import { glide, gsap, MOTION_OK, useGSAP } from "./motion";
 import Brief from "./Brief";
 import Flip from "./Flip";
+import Lamps from "./Lamps";
 import MotionToggle from "./MotionToggle";
 import Rich from "./Rich";
 
@@ -51,6 +52,7 @@ export function About({ s }: { s: SiteSettings }) {
       <section ref={root} id="about" aria-labelledby="about-title">
         <div className="stand" data-scene="portrait">
           <div className="pin">
+            <Lamps />
             <h2 id="about-title"><span className="stand-a">{names.join(" ")}</span> <span className="stand-b">{last}</span></h2>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="stand-man" src={s.about.imageUrl} alt={s.about.imageAlt} loading="lazy" />

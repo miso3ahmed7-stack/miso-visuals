@@ -2,7 +2,7 @@
 import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import { makeClip } from "./clip";
-import { makeStage, picture, type Box, type Tex } from "./gl";
+import { AIR, limits, makeStage, picture, type Box, type Tex } from "./gl";
 import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
 import Intro from "./Intro";
 
@@ -32,7 +32,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
         const box = { W: 1, H: 1, x: 0, y: 0, w: 1, h: 1, sx: 0, sy: 0, sw: 1, sh: 1, zoom: 2, cap: 0, to: 0 };
         /** Where the playhead is, where a hand has put it, and how far the page has gone. */
         const head = { x: 50, hand: 50, held: false }, page = { p: 0 };
-        let dirty = true, near = true, ready = 0, shown = -1;
+        let dirty = true, near = true, ready = 0, shown = -1, lit = 0, mist = 0;
         const measure = () => {
           const W = pin.clientWidth, H = viewHeight(), tall = matchMedia(UPRIGHT).matches;
           const w = tall ? Math.max(W, H / 2) : Math.max(W, (H * 16) / 9), h = tall ? w * 2 : (w * 9) / 16, type = Math.min(W * 0.104, H * 0.056);
@@ -55,17 +55,24 @@ export default function Hero({ s }: { s: SiteSettings }) {
         });
 
         const FULL: Box = [0, 0, 1, 1];
-        const paint = (now: number, e: number, cut: number) => {
+        const paint = (now: number, ms: number, e: number, cut: number) => {
           if (!gl || !clip || ready < 5) return;
           const walked = FAR * (1 - 1 / box.zoom) * e, z = FAR / (FAR - walked), close = NEAR - walked, bz = close > 1.4 ? NEAR / close : 0;
           const cy = box.sy + (box.to - box.sy) * e;
           /** A picture of the room, grown around the middle of the big screen. */
           const put = (k: number) => ({ x: box.sx + (box.x + box.w / 2 - box.sx) * k, y: cy + (box.y + box.h / 2 - box.sy) * k, w: box.w * k, h: box.h * k });
-          gl.begin(now);
-          gl.draw({ ...put(z), raw: layers[0], fin: layers[1], rawBox: FULL, finBox: FULL, cut });
+          gl.begin(now, ms);
+          // The grade and the light belong to the finished side of the room. The videos keep their own colours.
+          gl.draw({ ...put(z), raw: layers[0], fin: layers[1], rawBox: FULL, finBox: FULL, cut, grade: lit });
+          const S = box.sh * z, top = cy - S * 0.62, foot = cy + S * 0.5, on = lit * (1 - e * 0.5);
+          gl.light([
+            { kind: "halo", x: box.sx, y: cy, w: box.sw * z, h: S, color: [0.78, 0.9, 1], power: AIR.halo * 0.62 * on, cut },
+            ...([[-0.5, 0.1, [1, 0.8, 0.52]], [0.5, -0.07, [1, 0.8, 0.52]], [1.5, 0.12, [0.45, 1, 0.78]], [2.6, -0.1, [1, 0.82, 0.56]]] as [number, number, [number, number, number]][]).map(([a, turn, color]) => ({ kind: "beam" as const, x: box.sx + a * box.sw * 1.42 * z, y: top, w: box.sw * z * 1.25, h: S * 1.3, turn, color, power: AIR.beam * on, cut })),
+            { kind: "pool", x: box.sx + box.sw * 0.5 * z, y: foot + S * 0.1, w: box.sw * z * 2.6, h: S * 0.2, color: [1, 0.76, 0.46], power: AIR.pool * on, cut },
+          ]);
           const [a, b] = clip.boxes(box.sw / box.sh);
           gl.draw({ x: box.sx, y: cy, w: box.sw * z, h: box.sh * z, raw: clip.tex, fin: clip.tex, rawBox: a, finBox: b, cut });
-          if (bz) gl.draw({ ...put(bz), raw: layers[2], fin: layers[3], cut, alpha: clamp((close - 1.8) / 2.6) });
+          if (bz) gl.draw({ ...put(bz), raw: layers[2], fin: layers[3], cut, grade: lit, alpha: clamp((close - 1.8) / 2.6) });
           if (!("gl" in el.dataset)) el.dataset.gl = "";
         };
         const tick = (_: number, ms: number) => {
@@ -77,12 +84,17 @@ export default function Hero({ s }: { s: SiteSettings }) {
           const to = p < 0.05 ? head.hand : p < 0.4 ? head.hand + (100 - head.hand) * ((p - 0.05) / 0.35) ** 1.6 : p < 0.47 ? 100 : 100 - 100 * clamp((p - 0.47) / 0.45);
           head.x = damp(head.x, to, head.held ? 40 : 15, dt);
           const film = clip?.update() ?? false, id = Math.round(p * 1e5) * 1e4 + Math.round(head.x * 60);
-          if (!film && !dirty && id === shown) return;
+          // Mist and grain move even when nothing else does, at a film's pace.
+          if (ready >= 5 && lit < 1) { lit = Math.min(1, lit + dt * 1.1); dirty = true; }
+          mist += dt;
+          const air = mist > 0.032 && !limits.weak && !limits.dim && p < 0.99;
+          if (!film && !dirty && !air && id === shown) return;
+          mist = 0;
           const still = id === shown && !dirty;
           shown = id;
           dirty = false;
           const k = clamp(p / 0.42), e = k * k * (3 - 2 * k), cut = (head.x / 100) * box.W;
-          paint(performance.now(), e, cut);
+          paint(performance.now(), ms, e, cut);
           if (still) return;
           line.style.transform = `translate3d(${cut.toFixed(1)}px,${(box.cap * (1 - e)).toFixed(1)}px,0)`;
           const c = clamp(1 - p * 12);
@@ -96,6 +108,8 @@ export default function Hero({ s }: { s: SiteSettings }) {
         };
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: measure });
         const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; dirty = true; if (near) clip?.play(); else clip?.pause(); } });
+        const redo = () => { dirty = true; };
+        addEventListener("look", redo);
         measure();
         // The words and the room first; the moving picture once the page has settled.
         const roll = () => { if (near) clip?.play(); };
@@ -134,6 +148,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
           hint.kill();
           gsap.ticker.remove(tick);
           removeEventListener("load", roll);
+          removeEventListener("look", redo);
           st.kill();
           see.kill();
           cutline.x = 50;
