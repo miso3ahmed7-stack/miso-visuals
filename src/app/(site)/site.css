@@ -191,14 +191,13 @@ html[data-light] .hud-bar { background: rgb(11 17 14 / 0.3); }
 .site .world-tabs button:hover, .site .world-tabs button[aria-current="true"] { color: var(--text); }
 
 /* Work: a ring of screens that turns to the right */
-.work { --fh: min(64svh, 118vw); --pb: 14svh; position: relative; height: 330vh; }
+.work { --fh: min(64svh, 118vw); --pb: 14svh; position: relative; height: 350vh; }
 .work .pin { touch-action: pan-y; }
 .work-head { position: absolute; inset: 0 0 var(--bar); display: grid; place-items: center; pointer-events: none; text-align: center; }
-.prints { position: absolute; inset: 0; }
-.print-fly { position: absolute; width: 11vw; aspect-ratio: 9/16; object-fit: cover; border-radius: 6px; }
-.pf-0 { left: 4vw; top: 14svh; } .pf-1 { right: 5vw; top: 19svh; } .pf-2 { left: 37vw; top: 7svh; width: 9vw; } .pf-3 { left: 9vw; top: 60svh; }
-.pf-4 { right: 6vw; top: 63svh; width: 12vw; } .pf-5 { left: 44vw; top: 70svh; width: 9vw; } .pf-6 { left: -4vw; top: 39svh; width: 9vw; } .pf-7 { right: -3vw; top: 42svh; width: 9vw; }
-.work-head h2 { position: relative; font-size: min(8vw, 16svh); }
+.work-head { z-index: 5; }
+.work-head h2 { position: relative; font-size: min(10.4vw, 21svh); text-shadow: 0 4px 50px rgb(0 0 0 / 0.85); }
+.work-head h2 span { display: inline-block; }
+:is(html[data-motion="off"] .work, .work[data-flat]) .work-head h2 span { transform: none !important; }
 /* The part of the ring a hand can press: exactly over the reel in front. */
 .site .hit { position: absolute; z-index: 150; left: 50%; top: calc((100svh - var(--pb) - var(--fh)) / 2); height: var(--fh); aspect-ratio: 9/16; transform: translateX(-50%); border-radius: 8px; cursor: pointer; }
 .work .playline { bottom: auto; height: calc((100svh - var(--pb) + var(--fh)) / 2 + 34px); z-index: 180; opacity: 0; }
@@ -372,15 +371,26 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 .process h2 { padding: 0 var(--gut); font-size: clamp(1.9rem, 3.05vw, 3.6rem); }
 .reel { position: relative; }
 .track { list-style: none; display: flex; width: max-content; margin: 0; padding: 0; margin-left: 50vw; }
-.clip { --k: 0; position: relative; flex: none; width: min(78vw, 820px); height: clamp(150px, 23svh, 210px); padding: clamp(16px, 1.6vw, 26px) clamp(18px, 2.4vw, 40px); overflow: hidden; border: 1px solid var(--line); border-left: 0; background: rgb(12 16 14 / 0.86); }
-.clip::before { content: ""; position: absolute; inset: 0; background: rgb(238 243 239 / 0.055); transform: scaleX(var(--k)); transform-origin: left; }
-.clip > * { position: relative; }
-.clip h3 { font-size: clamp(1.7rem, 2.6vw, 2.7rem); color: #6f7d75; transition: color 0.5s; }
-.clip p { margin-top: 10px; max-width: 46ch; color: #c6d0ca; }
+.clip { --k: 0; --deep: 40px; position: relative; flex: none; width: min(78vw, 760px); height: clamp(150px, 23svh, 210px); margin-right: 14px; transform-style: preserve-3d; }
+.clip-face { position: absolute; inset: 0; padding: clamp(16px, 1.6vw, 26px) clamp(18px, 2.4vw, 40px); overflow: hidden; border: 1px solid rgb(238 243 239 / 0.16); border-top-color: rgb(238 243 239 / 0.42); background: linear-gradient(160deg, #1a2420, #0c120f 58%); transition: border-color 0.5s, background-color 0.5s; }
+.clip-face::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(31 255 122 / 0.05), rgb(31 255 122 / 0.17)); transform: scaleX(var(--k)); transform-origin: left; }
+.clip-face > * { position: relative; }
+.clip-top, .clip-side { position: absolute; background: #26332c; transition: background 0.5s, box-shadow 0.5s; }
+.clip-top { left: 0; right: 0; top: 0; height: var(--deep); transform-origin: 50% 0; transform: rotateX(-90deg); background: linear-gradient(#3a4b42, #1b2520); }
+.clip-side { left: 0; top: 0; bottom: 0; width: var(--deep); transform-origin: 0 50%; transform: rotateY(90deg); background: linear-gradient(#2a3830, #0d1310); }
+.clip-r { left: 100%; }
+.clip[data-side="l"] .clip-r, .clip[data-side="r"] .clip-side:not(.clip-r) { display: none; }
+.clip[data-on="true"] .clip-top { background: linear-gradient(#8dffc0, #12a652); box-shadow: 0 0 34px 4px rgb(31 255 122 / 0.45); }
+.clip[data-on="true"] .clip-side { background: linear-gradient(#1c8a4e, #0b2a19); }
+.clip[data-on="true"] .clip-face { border-color: rgb(31 255 122 / 0.6); }
+.clip h3 { font-size: clamp(1.7rem, 2.6vw, 2.7rem); color: #8b9a91; transition: color 0.5s; }
+.clip p { margin-top: 10px; max-width: 42ch; color: #c6d0ca; }
 .clip[data-on="true"] h3 { color: var(--text); }
-.wave { position: absolute !important; left: 0; right: 0; bottom: 0; height: 26%; opacity: 0.7; display: flex; align-items: flex-end; gap: 3px; padding: 0 12px 12px; }
-.wave i { flex: 1; background: rgb(238 243 239 / 0.17); transition: background 0.6s; }
-.clip[data-on="true"] .wave i { background: rgb(31 255 122 / 0.6); }
+.clip-pic { position: absolute; right: 34px; bottom: 26px; height: 100%; aspect-ratio: 9/16; display: grid; place-items: center; transform: translateZ(44px) rotateY(-16deg); }
+.clip-pic img { width: 100%; max-height: 100%; object-fit: contain; border-radius: 5px; box-shadow: 0 24px 40px rgb(0 0 0 / 0.55); }
+.clip-pic img[src*="title"] { box-shadow: none; width: 150%; max-width: none; }
+.clip-face > .wave { position: absolute; left: 0; bottom: 0; width: 100%; height: 24%; fill: none; stroke: rgb(238 243 239 / 0.2); stroke-width: 2.6; }
+.clip-face > .wave-on { stroke: var(--neon); clip-path: inset(0 calc(100% - var(--k) * 100%) 0 0); }
 .playhead { position: absolute; left: 50vw; top: -96px; bottom: -22px; width: 2px; margin-left: -1px; background: var(--neon); }
 .playhead::before { content: ""; position: absolute; left: -8px; top: 0; border: 9px solid transparent; border-top: 12px solid var(--neon); }
 
@@ -388,8 +398,16 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 .shot { position: relative; flex: 1; min-height: 0; perspective: 1300px; perspective-origin: 50% 46%; }
 .rig { position: absolute; left: 71%; top: 0; height: 100%; aspect-ratio: 9/16; transform-style: preserve-3d; }
 .rig > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; border-radius: 6px; backface-visibility: visible; }
-.rig .board, .rig .strip, .rig .plate, .rig .fin { box-shadow: 0 0 0 1px rgb(238 243 239 / 0.16); }
-.rig .strip { height: 20.1%; border-radius: 0; background: url(/shot/raw.webp) 0 0 / 100% 500%; box-shadow: none; }
+.rig .board, .rig .raw, .rig .plate, .rig .fin { box-shadow: 0 0 0 1px rgb(238 243 239 / 0.16); }
+.rig .board { box-shadow: 0 0 0 1px rgb(238 243 239 / 0.16), 0 26px 50px rgb(0 0 0 / 0.5); }
+.rig .way { left: -150%; width: 400%; overflow: visible; border-radius: 0; transform: translateZ(1px); }
+.way path { fill: none; stroke: var(--neon); stroke-width: 2.4; stroke-dasharray: 1; filter: drop-shadow(0 0 7px rgb(31 255 122 / 0.8)); }
+.way circle { fill: #eafff2; stroke: var(--neon); stroke-width: 3; }
+.rig .chip { left: 44%; top: 46.6%; width: 12%; height: auto; aspect-ratio: 1; border-radius: 3px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 -10px 16px rgb(0 0 0 / 0.28); }
+/* A frame of film: the take between two rows of perforations */
+.rig .take-f { border-radius: 3px; background: repeating-linear-gradient(90deg, transparent 0 4%, rgb(238 243 239 / 0.75) 4% 8.4%, transparent 8.4% 12.5%) 0 1.1% / 100% 2.2% no-repeat, repeating-linear-gradient(90deg, transparent 0 4%, rgb(238 243 239 / 0.75) 4% 8.4%, transparent 8.4% 12.5%) 0 98.9% / 100% 2.2% no-repeat, #080b0a; }
+.take-f i { position: absolute; inset: 4.4% 2%; background: url(/shot/takes.webp) 0 0 / 700% 100%; }
+.rig .laser { left: calc(50% - 2px); top: -14%; width: 4px; height: 128%; border-radius: 4px; background: #eafff2; box-shadow: 0 0 10px 3px var(--neon), 0 0 60px 14px rgb(31 255 122 / 0.6); }
 .rig .l-title { top: 7.03%; height: auto; }
 .rig .l-card { left: 54.72%; top: 65.7%; width: 42.5%; height: auto; border-radius: 0; }
 .shot-glow { position: absolute; left: 71%; top: 50%; width: 90svh; height: 90svh; transform: translate(-50%, -50%); background: radial-gradient(50% 50% at 50% 50%, rgb(31 255 122 / 0.2), transparent); opacity: 0; }
@@ -493,10 +511,9 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .worlds .pin::after { background: linear-gradient(transparent 38%, rgb(0 0 0 / 0.8) 66%, #000 92%); }
   .site .world-copy h3 { font-size: 14.6vw; }
   .site .world-tabs button { font-size: 0.8125rem; }
-  .work-head h2 { font-size: 9.4vw; }
-  .print-fly { width: 25vw; }
-  .pf-2, .pf-5, .pf-6, .pf-7 { width: 20vw; }
-  .work { --fh: min(62svh, 118vw); --pb: 15svh; height: 290vh; }
+  .work-head h2 { font-size: 17.4vw; }
+  .work-head h2 span { display: block; }
+  .work { --fh: min(62svh, 118vw); --pb: 15svh; height: 310vh; }
   .work-caps { justify-items: start; text-align: left; }
   .work-cap { max-width: none; }
   .work-cap p { text-wrap: pretty; }
@@ -535,6 +552,8 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .process .pin { padding-top: 78px; }
   .process h2 { position: relative; max-width: none; }
   .shot { margin: 22px 0 104px; }
+  .clip { --deep: 30px; }
+  .clip-pic { display: none; }
   .rig { left: 50%; transform-origin: 50% 50%; }
   .shot-glow { left: 50%; }
   .takes { --mh: min(51svh, 128vw); --step: 100vh; --top: 78px; }
@@ -611,7 +630,9 @@ html[data-motion="off"] {
   .process .pin, .desk .pin { position: relative; height: auto; overflow: visible; }
   .process .pin { padding: 14vh 0; gap: 40px; }
   .track { width: auto; margin: 0 var(--gut); flex-direction: column; gap: 16px; }
-  .clip { width: 100%; height: auto; padding-bottom: 110px; }
+  .clip { width: 100%; height: auto; margin: 0; }
+  .clip-face { position: relative; padding-bottom: 90px; }
+  .clip-top, .clip-side, .clip-pic { display: none; }
   .clip h3, .svc h3 { color: var(--text); }
   .svc p { opacity: 1; }
   .desk .pin { display: block; padding: 0 var(--gut) 14vh; }
@@ -623,7 +644,7 @@ html[data-motion="off"] {
 /* The reels as a plain grid: without motion, or where the browser has no canvas to draw the ring on. */
 :is(html[data-motion="off"] .work, .work[data-flat]) { height: auto; }
 :is(html[data-motion="off"] .work, .work[data-flat]) .pin { position: relative; height: auto; overflow: visible; padding: 14vh var(--gut); }
-:is(html[data-motion="off"] .work, .work[data-flat]) :is(.stage, .hit, .playline, .rail, .work-caps, .prints) { display: none; }
+:is(html[data-motion="off"] .work, .work[data-flat]) :is(.stage, .hit, .playline, .rail, .work-caps) { display: none; }
 :is(html[data-motion="off"] .work, .work[data-flat]) .work-head { position: static; display: block; margin-bottom: 7vh; text-align: left; opacity: 1 !important; transform: none !important; visibility: visible !important; }
 :is(html[data-motion="off"] .work, .work[data-flat]) .flat { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 40px 24px; }
 .flat button { display: block; width: 100%; aspect-ratio: 9/16; overflow: hidden; border-radius: 8px; background: var(--panel); cursor: pointer; }
