@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Viewer } from "@/components/site/Compare";
 import { whatsappUrl } from "@/lib/media";
 import CutTo from "@/components/site/CutTo";
+import Depth from "@/components/site/Depth";
 import EditMark from "@/components/site/EditMark";
 import Guide from "@/components/site/Guide";
 import Hero from "@/components/site/Hero";
@@ -61,6 +62,7 @@ export default async function Page() {
         <Contact s={s} />
       </main>
       <Remeasure />
+      <Depth />
       <EditMark />
       <CutTo />
       <Reveals />

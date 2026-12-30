@@ -256,8 +256,8 @@ html[data-light] .hud-bar { background: rgb(11 17 14 / 0.3); }
 .side-b { clip-path: inset(0 0 0 calc(var(--x) * 1%)); }
 .blade { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 1%); width: 2px; margin-left: -1px; background: var(--neon); pointer-events: none; }
 .note { position: absolute; left: var(--gut); bottom: 20px; font-size: 0.875rem; color: #fff; text-shadow: 0 0 8px #000, 0 0 3px #000; }
-.viewer { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 7vw, 120px); align-items: center; padding: 18vh var(--gut) 14vh; max-width: 1500px; margin: auto; }
-.viewer { row-gap: 7vh; }
+.viewer-flat { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 7vw, 120px); align-items: center; padding: 18vh var(--gut) 14vh; max-width: 1500px; margin: auto; }
+.viewer-flat { row-gap: 7vh; }
 .site .viewer-info h2 { margin-bottom: 6vh; }
 .site .viewer-info h3 { font-size: clamp(1.5rem, 2.6vw, 2.6rem); }
 .viewer-info > p { margin: 22px 0 30px; max-width: 44ch; color: #c6d0ca; }
@@ -279,6 +279,42 @@ html[data-light] .hud-bar { background: rgb(11 17 14 / 0.3); }
 .monitor-foot { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
 .monitor-foot p { font-size: 0.875rem; line-height: 1.4; color: var(--mute); max-width: 30ch; }
 .monitor-foot .btn { flex: none; }
+
+/* The raw takes on a turning block: one stop for each project. */
+.takes { --mh: min(66svh, 720px); --mw: calc(var(--mh) * 9 / 16); --step: 70vh; position: relative; height: calc((var(--n) - 1) * var(--step) + 100vh); }
+.takes .stop { position: absolute; top: calc(var(--i) * var(--step)); left: 0; width: 1px; height: 1px; }
+.takes .pin > *:not(.stage) { position: absolute; }
+.takes h2 { left: var(--gut); top: clamp(96px, 16svh, 170px); max-width: 8em; }
+.takes .monitor-wrap { left: 62%; top: calc((100svh - var(--mh)) / 2 + 24px); width: var(--mw); }
+.takes .monitor { width: 100%; height: var(--mh); overflow: visible; background: none; border-radius: 0; }
+.takes .tags { position: absolute; left: 0; right: 0; bottom: 100%; width: auto; margin: 0 0 14px; }
+.takes .blade { left: 0; opacity: 0; box-shadow: 0 0 22px rgb(31 255 122 / 0.75); }
+.takes .blade i { transition: scale 0.6s var(--out); scale: 0; }
+.takes .blade[data-held="true"] i { scale: 1; }
+.takes .take-caps { left: var(--gut); top: 50svh; width: min(38vw, 520px); }
+.take-cap { position: absolute; inset: 0 0 auto; }
+.take-cap + .take-cap { visibility: hidden; }
+.site .take-cap h3 { font-family: var(--f-display), "Arial Black", sans-serif; font-weight: 800; font-stretch: 108%; letter-spacing: -0.05em; font-size: clamp(1.6rem, 3.1vw, 3.2rem); line-height: 0.95; }
+.take-cap p { margin-top: 18px !important; color: #c6d0ca; }
+.takes .monitor-foot { left: var(--gut); bottom: calc(clamp(40px, 9svh, 90px) + var(--bar)); margin: 0; }
+.takes .monitor-foot p { font-variant-numeric: tabular-nums; }
+.takes .picker { left: var(--gut); top: calc(50svh - 44px); width: min(30vw, 380px); margin: 0; display: flex; gap: 6px; }
+.takes .picker li { flex: 1; }
+.site .takes .picker button { --k: 0; min-height: 32px; border: 0; padding: 0; }
+.takes .picker button::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px; background: rgb(238 243 239 / 0.22); }
+.takes .picker button::after { bottom: auto; top: 15px; height: 2px; transform: scaleX(var(--k)); transition: none; }
+.takes .picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Under a finger every stop holds, however hard the swipe. Every other section is taller than the view, so inside those the page scrolls freely and links land where they should. */
+@media (pointer: coarse) {
+  html[data-stops] { scroll-snap-type: y mandatory; }
+  html[data-stops] :is(.takes .stop, .site main > section:not(.takes)) { scroll-snap-align: start; }
+  .takes .stop { scroll-snap-stop: always; }
+}
+
+/* The next scene slides over the one before it, which sinks back (Depth). */
+.index, .worlds, .services, .team { position: relative; border-radius: clamp(20px, 2.4vw, 36px) clamp(20px, 2.4vw, 36px) 0 0; }
+.index, .worlds, .services { background: var(--ink); }
+.index::after, .worlds::before, .services::before { content: ""; position: absolute; z-index: 3; inset: 0 0 auto; height: 60px; border-top: 1px solid rgb(238 243 239 / 0.2); border-radius: inherit; pointer-events: none; }
 
 /* Services: a deck in space. Without motion it is a plain list of the same cards. */
 .services { position: relative; height: calc((var(--n) - 1) * 62vh + 100vh); }
@@ -327,23 +363,34 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 
 /* Process */
 .process { height: calc(var(--steps) * 62vh + 100vh); }
-.process .pin { display: flex; flex-direction: column; justify-content: center; gap: clamp(60px, 11vh, 110px); }
+.process .pin { display: flex; flex-direction: column; gap: 0; padding: clamp(86px, 13svh, 130px) 0 calc(clamp(20px, 5svh, 44px) + var(--bar)); }
+.process h2 { position: absolute; z-index: 1; max-width: 13em; }
 .process { position: relative; }
 .process::before { content: ""; position: absolute; inset: 0 0 auto; height: 70vh; background: linear-gradient(var(--ink), transparent); }
 .process h2 { padding: 0 var(--gut); font-size: clamp(1.9rem, 3.05vw, 3.6rem); }
 .reel { position: relative; }
 .track { list-style: none; display: flex; width: max-content; margin: 0; padding: 0; margin-left: 50vw; }
-.clip { --k: 0; position: relative; flex: none; width: min(78vw, 820px); height: min(52svh, 480px); padding: clamp(20px, 2.4vw, 40px); overflow: hidden; border: 1px solid var(--line); border-left: 0; background: rgb(12 16 14 / 0.86); }
+.clip { --k: 0; position: relative; flex: none; width: min(78vw, 820px); height: clamp(150px, 23svh, 210px); padding: clamp(16px, 1.6vw, 26px) clamp(18px, 2.4vw, 40px); overflow: hidden; border: 1px solid var(--line); border-left: 0; background: rgb(12 16 14 / 0.86); }
 .clip::before { content: ""; position: absolute; inset: 0; background: rgb(238 243 239 / 0.055); transform: scaleX(var(--k)); transform-origin: left; }
 .clip > * { position: relative; }
-.clip h3 { font-size: clamp(2.2rem, 5.2vw, 5rem); color: #6f7d75; transition: color 0.5s; }
-.clip p { margin-top: 16px; max-width: 38ch; color: #c6d0ca; }
+.clip h3 { font-size: clamp(1.7rem, 2.6vw, 2.7rem); color: #6f7d75; transition: color 0.5s; }
+.clip p { margin-top: 10px; max-width: 46ch; color: #c6d0ca; }
 .clip[data-on="true"] h3 { color: var(--text); }
-.wave { position: absolute !important; left: 0; right: 0; bottom: 0; height: 30%; display: flex; align-items: flex-end; gap: 3px; padding: 0 12px 12px; }
+.wave { position: absolute !important; left: 0; right: 0; bottom: 0; height: 26%; opacity: 0.7; display: flex; align-items: flex-end; gap: 3px; padding: 0 12px 12px; }
 .wave i { flex: 1; background: rgb(238 243 239 / 0.17); transition: background 0.6s; }
 .clip[data-on="true"] .wave i { background: rgb(31 255 122 / 0.6); }
-.playhead { position: absolute; left: 50vw; top: clamp(-150px, -19vh, -104px); bottom: -22px; width: 2px; margin-left: -1px; background: var(--neon); }
+.playhead { position: absolute; left: 50vw; top: -96px; bottom: -22px; width: 2px; margin-left: -1px; background: var(--neon); }
 .playhead::before { content: ""; position: absolute; left: -8px; top: 0; border: 9px solid transparent; border-top: 12px solid var(--neon); }
+
+/* The shot above the timeline, in five stages */
+.shot { position: relative; flex: 1; min-height: 0; perspective: 1300px; perspective-origin: 50% 46%; }
+.rig { position: absolute; left: 71%; top: 0; height: 100%; aspect-ratio: 9/16; transform-style: preserve-3d; }
+.rig > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; border-radius: 6px; backface-visibility: visible; }
+.rig .board, .rig .strip, .rig .plate, .rig .fin { box-shadow: 0 0 0 1px rgb(238 243 239 / 0.16); }
+.rig .strip { height: 20.1%; border-radius: 0; background: url(/shot/raw.webp) 0 0 / 100% 500%; box-shadow: none; }
+.rig .l-title { top: 7.03%; height: auto; }
+.rig .l-card { left: 54.72%; top: 65.7%; width: 42.5%; height: auto; border-radius: 0; }
+.shot-glow { position: absolute; left: 71%; top: 50%; width: 90svh; height: 90svh; transform: translate(-50%, -50%); background: radial-gradient(50% 50% at 50% 50%, rgb(31 255 122 / 0.2), transparent); opacity: 0; }
 
 /* About */
 .about { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 7vw, 120px); align-items: start; padding: 18vh var(--gut); max-width: 1500px; margin: auto; }
@@ -456,7 +503,7 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .index li b { flex: 1; }
   .index li span { flex-basis: 100%; margin: -26px 0 0 72px; font-size: 0.95rem; }
   .word { bottom: calc(24px + var(--bar)); font-size: 11vw; }
-  .viewer { grid-template-columns: minmax(0, 1fr); padding: 12vh var(--gut); }
+  .viewer-flat { grid-template-columns: minmax(0, 1fr); padding: 12vh var(--gut); }
   .monitor-wrap { justify-self: center; }
   .monitor { height: min(72svh, 145vw); margin: auto; }
   .site .tags { width: calc(min(72svh, 145vw) * 9 / 16); margin-inline: auto; }
@@ -481,7 +528,19 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .desk li { grid-area: 1/1; opacity: 0; visibility: hidden; transition: opacity 0.4s; }
   .desk li[data-on="true"] { opacity: 1; visibility: visible; }
   .desk h3 { font-size: 2.1rem; }
-  .process .pin { gap: 124px; }
+  .process .pin { padding-top: 78px; }
+  .process h2 { position: relative; max-width: none; }
+  .shot { margin: 22px 0 104px; }
+  .rig { left: 50%; transform-origin: 50% 50%; }
+  .shot-glow { left: 50%; }
+  .takes { --mh: min(51svh, 128vw); --step: 100vh; --top: 78px; }
+  .takes h2 { top: var(--top); max-width: none; font-size: 6.7vw; white-space: nowrap; }
+  .takes .picker { left: var(--gut); right: var(--gut); width: auto; top: calc(var(--top) + 7vw + 4px); }
+  .takes .monitor-wrap { left: calc(50% - var(--mw) / 2); top: calc(var(--top) + 7vw + 62px); }
+  .site .takes .tags { width: auto; margin: 0 0 8px; }
+  .takes .take-caps { left: var(--gut); right: 84px; width: auto; top: calc(var(--top) + 7vw + 62px + var(--mh) + 16px); }
+  .take-cap p { margin-top: 8px !important; font-size: 0.9063rem; line-height: 1.4; }
+  .takes .monitor-foot { right: var(--gut); bottom: calc(14px + var(--bar)); }
   .process { height: calc(var(--steps) * 36vh + 100vh); }
   .about { grid-template-columns: minmax(0, 1fr); padding-block: 12vh; }
   .portrait { position: relative; top: 0; max-height: 62svh; width: 100%; }
@@ -502,11 +561,21 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 /* Short phones: the reel gives way to its caption. */
 @media (max-width: 860px) and (max-height: 740px) and (orientation: portrait) {
   .work { --fh: min(54svh, 118vw); --pb: 26svh; }
-  .hero-sub { display: none; }
+  .hero-sub, .take-cap p { display: none; }
   .work-cap p { font-size: 0.9375rem; line-height: 1.4; }
 }
 /* Phones on their side */
 @media (max-width: 950px) and (max-height: 480px) {
+  .takes { --mh: 76svh; --top: 74px; }
+  .takes h2 { font-size: 1.5rem; }
+  .takes .picker { top: calc(var(--top) + 30px); right: auto; width: 34vw; }
+  .takes .monitor-wrap { left: 56%; top: 15svh; }
+  .takes .take-caps { top: calc(var(--top) + 76px); right: auto; width: 36vw; }
+  .take-cap p { display: block; font-size: 0.8125rem; }
+  .process h2 { font-size: 1.5rem; }
+  .shot { position: absolute; left: 0; right: 0; top: 14px; height: 46svh; margin: 0; }
+  .rig, .shot-glow { left: 78%; }
+  .reel { margin-top: auto; }
   .hero-copy h1 { font-size: 2rem; }
   .hero-sub { display: none; }
   .site .work { --fh: 78svh; --pb: 4svh; }
@@ -519,7 +588,8 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 
 /* No motion: every pinned scene becomes an ordinary, fully readable section. */
 html[data-motion="off"] {
-  .cutto, .guide, .mark, .print, .marks, .playhead, .stage { display: none; }
+  .cutto, .guide, .mark, .print, .marks, .playhead, .stage, .shot { display: none; }
+  .process h2 { position: static; max-width: none; }
   .hero .playline { transform: translate3d(50vw, calc(var(--top) - 30px), 0); }
   .site *, .site *::before { animation: none !important; transition: none !important; }
   .reel { transform: none; }

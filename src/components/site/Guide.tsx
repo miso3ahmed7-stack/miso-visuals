@@ -115,10 +115,11 @@ export default function Guide() {
         case ".viewer": {
           const m = box(".monitor")!, picks = [...document.querySelectorAll<HTMLElement>(".picker button")], i = picks.findIndex((q) => q.ariaPressed === "true");
           const base: Omit<Stop, "key"> = small
-            ? { x: edge(), y: clamp(on(m.top, 0.85), H * 0.24, H * 0.8), s: 0.85, dir: [-0.7, -0.8], look: [-0.6, 0.7] }
+            ? document.querySelector(".takes") ? { ...dock, dir: [-0.6, -0.9], look: [-0.6, -0.6] } : { x: edge(), y: clamp(on(m.top, 0.85), H * 0.24, H * 0.8), s: 0.85, dir: [-0.7, -0.8], look: [-0.6, 0.7] }
             : { x: m.left - R * 0.72, y: clamp(on(m.bottom), H * 0.25, H - R), dir: [1, 0.25], look: [0.9, -0.2] };
           const ms = held(`pair${i}`, now), next = picks[i + 1];
-          if (ms < 7000 || !picks.length) return { ...base, key: `pair${i}`, pose: "point", say: i > 0 ? `${i + 1} of ${picks.length}. ${picks[i].textContent}.` : "Your turn. Drag the line." };
+          if (!i && ms < 4200) return { ...base, key: "watch", pose: "point" }; // the first cut speaks for itself
+          if (ms < 8500 || !picks.length) return { ...base, key: `pair${i}`, pose: "point", say: i > 0 ? `${i + 1} of ${picks.length}. ${picks[i].textContent}.` : "Your turn. Drag the line." };
           return next
             ? { ...base, key: `pair${i}n`, pose: "point", dir: small ? [-0.35, -0.95] : [-0.9, 0.35], look: small ? [0, 0.5] : [-0.8, -0.3], say: `Next: ${next.textContent}`, act: { label: "Show me", run: () => next.click() } }
             : { ...base, key: "pair-last", pose: "vibe", look: [0, 0.2] };

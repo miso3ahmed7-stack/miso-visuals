@@ -24,7 +24,7 @@ export function makeClip(stage: Stage, host: HTMLElement, src: ClipSource, onSti
     if (x?.requestVideoFrameCallback) x.requestVideoFrameCallback(() => { if (t !== token) return; fresh = true; next(); });
   };
   const load = () => {
-    if (v || spare() || limits.weak) return;
+    if (v || !src.film || spare() || limits.weak) return;
     v = document.createElement("video");
     Object.assign(v, { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous", tabIndex: -1 });
     v.setAttribute("muted", "");

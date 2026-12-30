@@ -5,18 +5,30 @@ import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
 import Flip from "./Flip";
 import { spare } from "./clip";
-import { damp, glide, gsap, reducedMotion, reels } from "./motion";
+import { damp, glide, gsap, reducedMotion, reels, ScrollTrigger } from "./motion";
 import { usePair } from "./pair";
 import Player, { playable } from "./Player";
+import Takes from "./Takes";
+
+type Props = { items: Comparison[]; /** Every project's video, in order: the full version opens in the player. */ videos: string[] };
+
+/** The raw takes in space, one stop each. Without motion or a canvas, or with takes it cannot show, the same ones are a list. */
+export function Viewer({ items, videos }: Props) {
+  const [flat, setFlat] = useState(false);
+  useEffect(() => { if (reducedMotion()) setFlat(true); }, []);
+  useEffect(() => { if (flat) ScrollTrigger.refresh(); }, [flat]);
+  const fits = items.length > 1 && items.every((c) => pairOf(c.afterVideoUrl) || (!hasSplit(c) && c.beforePosterUrl && c.afterPosterUrl));
+  return flat || !fits ? <Listed items={items} videos={videos} /> : <Takes items={items} videos={videos} flat={() => setFlat(true)} />;
+}
 
 /** Every edit next to its raw take, with a divider you drag yourself. */
-export function Viewer({ items, videos }: { items: Comparison[]; /** Every project's video, in order: the full version opens in the player. */ videos: string[] }) {
+function Listed({ items, videos }: Props) {
   const [i, setI] = useState(0);
   const item = items[i] ?? items[0];
   if (!item) return null;
   const ig = parseInstagram(item.instagramUrl);
   return (
-    <section id="before-after" data-scene="viewer" className="viewer" aria-labelledby="ba-title">
+    <section id="before-after" data-scene="viewer" className="viewer viewer-flat" aria-labelledby="ba-title">
       <div className="viewer-info">
         <h2 id="ba-title"><Flip text="Raw take, finished edit" /></h2>
         <h3 aria-live="polite"><Flip text={item.title} /></h3>
