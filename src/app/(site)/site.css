@@ -269,9 +269,9 @@ html[data-light] .hud-bar { background: rgb(11 17 14 / 0.3); }
 .monitor:has(input:focus-visible) { outline: 2px solid var(--neon); outline-offset: 6px; }
 .monitor .blade i { position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: var(--neon); }
 .monitor .blade i::before { content: ""; position: absolute; inset: 0; background: #00170a; clip-path: polygon(20% 50%, 40% 32%, 40% 68%, 60% 68%, 60% 32%, 80% 50%, 60% 68%, 40% 68%); }
-.tag { position: absolute; top: 14px; padding: 5px 11px; border-radius: 99px; font-size: 0.8125rem; font-weight: 600; pointer-events: none; background: rgb(6 8 7 / 0.74); }
-.tag-a { left: 14px; }
-.tag-b { right: 14px; background: var(--text); color: #0b110e; }
+.site .tags { display: flex; justify-content: space-between; width: calc(min(78svh, 860px, 140vw) * 9 / 16); margin: 0 0 12px; font-size: 0.8125rem; font-weight: 600; color: var(--mute); }
+.tags span + span { color: var(--neon); }
+.tags[data-off="true"] { visibility: hidden; }
 .monitor-foot { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
 .monitor-foot p { font-size: 0.875rem; line-height: 1.4; color: var(--mute); max-width: 30ch; }
 .monitor-foot .btn { flex: none; }
@@ -454,6 +454,7 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .viewer { grid-template-columns: minmax(0, 1fr); padding: 12vh var(--gut); }
   .monitor-wrap { justify-self: center; }
   .monitor { height: min(72svh, 145vw); margin: auto; }
+  .site .tags { width: calc(min(72svh, 145vw) * 9 / 16); margin-inline: auto; }
   .services { padding-block: 12vh; }
   .svc { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
   .team-head { padding: 17vh var(--gut) 8vh; }

@@ -86,6 +86,7 @@ export const emptyComparison = (): Comparison => ({
 
 /** Finished edits with their raw cuts, served from public/videos/<slug>-{before,after}.{mp4,jpg}. */
 const EDITS = [
+  { slug: "safer-lifts", title: "Safer lifts", description: "Four risky lifts, each followed by a safer one, in 21 seconds. Red and green 3D arrows, animated verdicts and muscle cards show the difference at a glance." },
   { slug: "coach", title: "Coach explainer", category: "Talking head", description: "One locked-off take at a table. Glowing Arabic captions, animated charts and full-screen motion graphics carry the argument." },
   { slug: "shoulders", title: "Shoulder workout", description: "Sixteen exercises in 45 seconds. Neon motion arcs, 3D titles and anatomy cards turn raw gym takes into a guided session." },
   { slug: "muscle-guide", title: "Muscle guide", description: "Eight muscle groups filmed against one plain wall. Bold 3D titles, animated arrows and live exercise lists turn it into a training guide." },
@@ -98,8 +99,8 @@ export const DEFAULT_PROJECTS: Project[] = EDITS.map((e, i) => ({
   featured: i === 0, order: i, createdAt: AT, updatedAt: AT,
 }));
 export const DEFAULT_COMPARISONS: Comparison[] = [
-  // The two edits with the widest gap between raw and finished lead the sweep.
-  ...[EDITS[1], EDITS[2], EDITS[0], ...EDITS.slice(3)].map((e, i) => ({
+  // The edits with the widest gap between raw and finished come first.
+  ...[EDITS[0], EDITS[2], EDITS[3], EDITS[1], ...EDITS.slice(4)].map((e, i) => ({
     ...emptyComparison(), ...e.text, id: `cmp-${e.slug}`, videoUrl: `${e.after}.mp4`, posterUrl: `${e.after}.jpg`,
     beforeVideoUrl: `${e.before}.mp4`, afterVideoUrl: `${e.after}.mp4`, beforePosterUrl: `${e.before}.jpg`, afterPosterUrl: `${e.after}.jpg`,
     order: i, createdAt: AT, updatedAt: AT,

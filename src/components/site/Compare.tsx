@@ -125,14 +125,14 @@ function Monitor({ item, full }: { item: Comparison; full: number }) {
   };
   return (
     <div ref={root} className="monitor-wrap">
+      {/* Above the picture, so they never cover the edit's own graphics. */}
+      <p className="tags" data-off={playing} aria-hidden="true"><span>{item.beforeLabel}</span><span>{item.afterLabel}</span></p>
       <div className="monitor" style={{ "--x": x } as CSSProperties}>
         {playing ? (
           <Player item={item} />
         ) : (
           <>
             {pair ? <canvas ref={plate} className="monitor-film" aria-hidden="true" /> : <><div className="side side-a">{layer(false)}</div><div className="side side-b">{layer(true)}</div></>}
-            <span className="tag tag-a" aria-hidden="true">{item.beforeLabel}</span>
-            <span className="tag tag-b" aria-hidden="true">{item.afterLabel}</span>
             <span className="blade" aria-hidden="true"><i /></span>
             <input type="range" min="0" max="100" step="0.5" value={x} onChange={(e) => setX(+e.target.value)} aria-label={`Reveal ${item.beforeLabel} or ${item.afterLabel}`} aria-valuetext={`${Math.round(100 - x)}% ${item.afterLabel}`} />
           </>
