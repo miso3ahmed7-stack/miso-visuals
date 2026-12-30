@@ -1,14 +1,26 @@
 "use client";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import Flip from "./Flip";
-import { clamp, damp, gsap, reducedMotion, reels } from "./motion";
+import { clamp, damp, glide, gsap, reducedMotion, reels } from "./motion";
 import { playable } from "./Player";
 
 /** Every project on one screen. Resting on a line shows its still under the cursor; pressing it opens the full video. */
 export default function Index({ projects, instagramUrl }: { projects: Project[]; instagramUrl: string }) {
   const root = useRef<HTMLElement>(null);
   const print = useRef<HTMLDivElement>(null);
+
+  // The rows sit on a drum: each one rolls up into view, lies flat to be read, and rolls away over the top.
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const stops = [...root.current!.querySelectorAll<HTMLElement>("li")].map((r) => glide(r, "top bottom", "bottom top", (k) => {
+      const d = (k - 0.5) * 2, away = Math.sign(d) * Math.max(0, Math.abs(d) - 0.42) / 0.58;
+      const out = k <= 0 || k >= 1;
+      r.style.transform = away && !out ? `perspective(900px) translate3d(0,0,${(-Math.abs(away) * 130).toFixed(1)}px) rotateX(${(away * 74).toFixed(2)}deg)` : "none";
+      r.style.opacity = out ? "0" : (1 - Math.abs(away) * 0.85).toFixed(3);
+    }, 12));
+    return () => stops.forEach((f) => f());
+  }, []);
 
   useEffect(() => {
     if (reducedMotion() || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
@@ -58,7 +70,7 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
       <h2 id="index-title"><Flip text="All projects" /></h2>
       <ul>
         {projects.map((p, i) => (
-            <li key={p.id} data-rise="" style={{ "--i": i } as CSSProperties} data-still={p.coverUrl || p.posterUrl || undefined}>
+            <li key={p.id} data-still={p.coverUrl || p.posterUrl || undefined}>
               <button type="button" data-say={playable(p) ? "Play" : undefined} disabled={!playable(p)} onClick={() => reels.show(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {(p.coverUrl || p.posterUrl) && <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" />}

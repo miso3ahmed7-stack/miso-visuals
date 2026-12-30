@@ -5,7 +5,7 @@ import type { Comparison } from "@/lib/types";
 import Corridor from "./Corridor";
 import Flip from "./Flip";
 import { spare } from "./clip";
-import { gsap, reducedMotion, reels } from "./motion";
+import { damp, glide, gsap, reducedMotion, reels } from "./motion";
 import { usePair } from "./pair";
 import Player, { playable } from "./Player";
 
@@ -98,6 +98,21 @@ function Monitor({ item, full }: { item: Comparison; full: number }) {
       if (v) { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }
     };
   }, [pair]);
+
+  // It swings round to face the viewer as it arrives, and leans with the divider afterwards.
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const box = root.current!, set = box.querySelector<HTMLElement>(".monitor")!;
+    let come = 0, lean = 0, was = "";
+    const stop = glide(box, "top 100%", "top 30%", (k) => { come = 1 - k; });
+    const tick = (_: number, ms: number) => {
+      lean = damp(lean, (cut.current - 50) * 0.16, 7, Math.min(0.05, ms / 1000));
+      const next = (come < 0.002 || come > 0.998) && Math.abs(lean) < 0.01 ? "none" : `perspective(1200px) translate3d(0,0,${(-come * 220).toFixed(1)}px) rotateX(${(come * 14).toFixed(2)}deg) rotateY(${(come * -48 + lean).toFixed(2)}deg)`;
+      if (next !== was) set.style.transform = was = next;
+    };
+    gsap.ticker.add(tick);
+    return () => { stop(); gsap.ticker.remove(tick); set.style.transform = ""; };
+  }, []);
 
   // Sweep in once when the monitor arrives.
   useEffect(() => {

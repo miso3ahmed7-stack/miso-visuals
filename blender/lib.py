@@ -79,11 +79,12 @@ def go(name,update):
         if o.type in('MESH','FONT','CURVE') and not o.name.startswith('floor'):rc.objects.link(o)
     for o in s.collection.objects:
         if o.type=='LIGHT':o.light_linking.receiver_collection=rc
-    a=sys.argv[1:];every=a[0] in('all','mid');mid=a[0]=='mid'  # mid: the frames between, rendered for real
+    a=sys.argv[1:];every=a[0] in('all','mid','half');mid=a[0]=='mid';half=a[0]=='half'  # mid: the frames between, rendered for real; half: the ones between those, for 60 a second
     if mid:name+='_m'
+    if half:name+='_h'
     if every:os.makedirs(S+f'out/{name}',exist_ok=True)
-    for f in (range(2 if mid else 1,N+1,2) if every else [int(x) for x in a[0].split(',')]):
-        p=S+(f'out/{name}/{(f+1)//2:04d}.png' if every else f'{name}_{f}.png')
+    for f in (range(1,N+1) if half else range(2 if mid else 1,N+1,2) if every else [int(x) for x in a[0].split(',')]):
+        p=S+(f'out/{name}/{f if half else (f+1)//2:04d}.png' if every else f'{name}_{f}.png')
         if every and os.path.exists(p):continue
         tmp=p[:-4]+'.part.png'
-        s.frame_set(f);update((f-1)/N);s.render.filepath=tmp;bpy.ops.render.render(write_still=True);os.replace(tmp,p)
+        s.frame_set(f,subframe=.5 if half else 0);update((f-1+(.5 if half else 0))/N);s.render.filepath=tmp;bpy.ops.render.render(write_still=True);os.replace(tmp,p)

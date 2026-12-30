@@ -11,19 +11,19 @@ export type Actor = { draw: (f: Frame) => void; dispose: () => void };
  * live 3D and costs one small picture at a time.
  */
 type Clip = "idle" | "wave" | "vibe" | "left" | "right" | "down" | "jump" | "pushr" | "pushl" | "runr" | "runl";
-/** Frames, frames per second, columns, and where the trimmed picture sits in the 480 px square it was filmed in. */
-const REEL: Record<Clip, [n: number, fps: number, cols: number, x: number, y: number, w: number, h: number]> = {
-  idle: [30, 12, 9, 154, 26, 171, 431],
-  wave: [35, 24, 9, 164, 27, 223, 431],
-  vibe: [34, 24, 8, 110, 31, 249, 427],
-  left: [30, 24, 7, 59, 27, 268, 431],
-  right: [30, 24, 7, 153, 26, 268, 434],
-  down: [30, 24, 8, 127, 27, 205, 430],
-  jump: [1, 24, 2, 99, 21, 282, 384],
-  pushr: [15, 24, 5, 85, 56, 254, 397],
-  pushl: [15, 24, 5, 139, 56, 259, 398],
-  runr: [15, 24, 6, 128, 41, 232, 421],
-  runl: [15, 24, 6, 114, 42, 241, 420],
+/** Frames, frames per second, and where the trimmed picture sits in the 480 px square it was filmed in. */
+const REEL: Record<Clip, [n: number, fps: number, x: number, y: number, w: number, h: number]> = {
+  idle: [75, 30, 154, 26, 171, 431],
+  wave: [89, 60, 164, 27, 224, 431],
+  vibe: [86, 60, 110, 31, 249, 427],
+  left: [75, 60, 59, 29, 268, 429],
+  right: [75, 60, 153, 26, 268, 434],
+  down: [75, 60, 127, 27, 205, 430],
+  jump: [1, 60, 103, 21, 281, 384],
+  pushr: [37, 60, 82, 56, 257, 398],
+  pushl: [37, 60, 139, 56, 259, 398],
+  runr: [38, 60, 123, 41, 243, 421],
+  runl: [38, 60, 115, 41, 241, 421],
 };
 const SIDE = 480;
 /** Ground speed the walking loops were filmed at. */
@@ -39,42 +39,66 @@ const pick = (f: Frame): Clip => {
   }
 };
 
+/** Decoded frames kept at hand: enough for any two moves, about 50 MB. */
+const KEEP = 170;
+
+/**
+ * Plays the filmed moves. Each move is one file holding its frames one after another (a count, their lengths, then the
+ * pictures), so frames are decoded one by one, off the main thread, a few ahead of the one on show.
+ */
 export function makeFilmed(canvas: HTMLCanvasElement): Actor {
   const c = canvas.getContext("2d")!;
   const px = Math.min(SIDE, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 3)));
   canvas.width = canvas.height = px;
   c.imageSmoothingQuality = "high";
-  const open = new Map<Clip, ImageBitmap>(), asked = new Map<Clip, number>();
+  const reels = new Map<Clip, Blob[]>(), asked = new Map<Clip, number>(), open = new Map<string, ImageBitmap>(), busy = new Set<string>();
   let dead = false, on: Clip | null = null, at = 0, shown = "";
   const load = (k: Clip) => {
     const tries = asked.get(k) ?? 0;
-    if (open.has(k) || tries < 0 || tries > 2) return;
+    if (reels.has(k) || tries < 0 || tries > 2) return;
     asked.set(k, -1);
-    fetch(`/guide/${k}.webp`).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => createImageBitmap(b)).then((b) => {
-      if (dead) return b.close();
-      open.set(k, b);
-      // Only a few sheets stay decoded; the files themselves are in the browser's cache.
-      for (const [old, bmp] of open) if (open.size > 4 && old !== k && old !== on && old !== "idle") { bmp.close(); open.delete(old); asked.set(old, 0); }
-      asked.set(k, 0);
+    fetch(`/guide/${k}.reel`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => {
+      const head = new DataView(b), n = head.getUint32(0, true), list: Blob[] = [];
+      for (let i = 0, from = 4 + n * 4; i < n; i++) { const size = head.getUint32(4 + i * 4, true); list.push(new Blob([new Uint8Array(b, from, size)], { type: "image/webp" })); from += size; }
+      if (!dead) reels.set(k, list);
     }).catch(() => asked.set(k, tries + 1));
+  };
+  /** Have frame `i` of a move and the few after it decoded. */
+  const ahead = (k: Clip, i: number, more: number) => {
+    const list = reels.get(k);
+    if (!list) return;
+    for (let d = 0; d <= more && busy.size < 4; d++) {
+      const f = (i + d) % list.length, id = k + f, has = open.get(id);
+      if (has) { open.delete(id); open.set(id, has); continue; } // used last, let go of last
+      if (busy.has(id)) continue;
+      busy.add(id);
+      createImageBitmap(list[f]).then((b) => {
+        if (dead) return b.close();
+        open.set(id, b);
+        for (const [old, bmp] of open) { if (open.size <= KEEP) break; bmp.close(); open.delete(old); }
+      }).catch(() => {}).finally(() => busy.delete(id));
+    }
   };
   load("idle");
   return {
     draw(f) {
       const want = pick(f);
       load(want);
-      const next = open.has(want) ? want : on && open.has(on) ? on : open.has("idle") ? "idle" : null;
-      if (!next) return;
-      if (next !== on) { on = next; at = 0; } else {
-        const walk = f.pose === "push" ? Math.abs(f.speed) / PACE.push : f.pose === "run" ? Math.max(0.6, Math.abs(f.speed) / PACE.run) : 1;
-        at += f.dt * REEL[next][1] * Math.min(1.9, walk);
+      if (want !== on) {
+        ahead(want, 0, 3);
+        // The new move starts once its first frames are there; until then the old one goes on.
+        if (open.has(`${want}0`) && (open.has(`${want}1`) || REEL[want][0] === 1)) { on = want; at = 0; }
       }
-      const [n, , cols, x, y, w, h] = REEL[next], i = Math.floor(at) % n, id = next + i;
-      if (id === shown) return;
+      if (!on) return;
+      const [n, fps, x, y, w, h] = REEL[on], walk = f.pose === "push" ? Math.abs(f.speed) / PACE.push : f.pose === "run" ? Math.max(0.6, Math.abs(f.speed) / PACE.run) : 1;
+      at += f.dt * fps * Math.min(1.9, walk);
+      const i = Math.floor(at) % n, id = on + i, bmp = open.get(id);
+      ahead(on, i, 6);
+      if (!bmp || id === shown) return;
       shown = id;
       const k = px / SIDE;
       c.clearRect(0, 0, px, px);
-      c.drawImage(open.get(next)!, (i % cols) * w, Math.floor(i / cols) * h, w, h, x * k, y * k, w * k, h * k);
+      c.drawImage(bmp, x * k, y * k, w * k, h * k);
     },
     dispose() { dead = true; open.forEach((b) => b.close()); open.clear(); },
   };

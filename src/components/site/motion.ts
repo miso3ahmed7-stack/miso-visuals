@@ -33,6 +33,19 @@ export const viewHeight = () => {
 /** Follow a value smoothly, at the same speed whatever the frame rate. */
 export const damp = (v: number, to: number, rate: number, dt: number) => { const x = v + (to - v) * (1 - Math.exp(-rate * dt)); return Math.abs(to - x) < 1e-4 ? to : x; };
 
+/** Hands over how far `el` has travelled between two scroll positions, eased, so a step of a mouse wheel never shows as a step. */
+export function glide(el: Element, start: string, end: string, place: (k: number) => void, rate = 9) {
+  const st = ScrollTrigger.create({ trigger: el, start, end });
+  let at = -1;
+  const tick = (_: number, ms: number) => {
+    if (at === st.progress) return;
+    at = at < 0 || Math.abs(st.progress - at) > 0.6 ? st.progress : damp(at, st.progress, rate, Math.min(0.05, ms / 1000));
+    place(at);
+  };
+  gsap.ticker.add(tick);
+  return () => { gsap.ticker.remove(tick); st.kill(); };
+}
+
 /** The playhead of the opening: where it stands across the view (percent) and how far the camera has walked in (0-1). */
 export const cutline = { x: 50, walk: 0 };
 

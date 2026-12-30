@@ -2,7 +2,7 @@
 import { useRef, type CSSProperties } from "react";
 import { isCutout, whatsappUrl } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
-import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
+import { glide, gsap, MOTION_OK, useGSAP } from "./motion";
 import Brief from "./Brief";
 import Flip from "./Flip";
 import MotionToggle from "./MotionToggle";
@@ -11,48 +11,8 @@ import Rich from "./Rich";
 /** Lights an element's words one by one as it crosses the screen. */
 function litWords(scope: HTMLElement) {
   scope.querySelectorAll("[data-lit]").forEach((el) => {
-    gsap.fromTo(el.querySelectorAll("[data-w]"), { opacity: 0.14 }, { opacity: 1, stagger: 0.1, duration: 0.3, ease: "none", scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 50%", scrub: true } });
+    gsap.fromTo(el.querySelectorAll("[data-w]"), { opacity: 0.14 }, { opacity: 1, stagger: 0.1, duration: 0.3, ease: "none", scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 50%", scrub: 0.5 } });
   });
-}
-
-/** The row crossing the middle of the screen, or the one under the cursor, widens and shows what it covers. */
-export function Services({ s }: { s: SiteSettings }) {
-  const root = useRef<HTMLElement>(null);
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        const rows = [...root.current!.querySelectorAll<HTMLElement>(".svc")];
-        let hover = -1;
-        const place = () => {
-          const mid = innerHeight * 0.5, top = rows[0].parentElement!.getBoundingClientRect().top;
-          let best = hover, near = Infinity;
-          if (hover < 0) rows.forEach((r, i) => { const d = Math.abs(top + r.offsetTop + r.offsetHeight / 2 - mid); if (d < near) { near = d; best = i; } });
-          rows.forEach((r, i) => (r.dataset.on = String(i === best)));
-        };
-        const over = (e: PointerEvent) => { if (e.pointerType === "touch") return; hover = rows.indexOf((e.target as Element).closest(".svc") as HTMLElement); place(); };
-        const out = () => { hover = -1; };
-        const list = rows[0].parentElement!;
-        list.addEventListener("pointerover", over);
-        list.addEventListener("pointerleave", out);
-        ScrollTrigger.create({ trigger: root.current, start: "top bottom", end: "bottom top", onUpdate: () => { hover = -1; place(); }, onRefresh: place });
-        return () => {
-          list.removeEventListener("pointerover", over);
-          list.removeEventListener("pointerleave", out);
-          rows.forEach((r) => delete r.dataset.on);
-        };
-      });
-    },
-    { scope: root },
-  );
-  return (
-    <section ref={root} id="services" data-scene="services" className="services" aria-labelledby="services-title">
-      <h2 id="services-title"><Flip text="What we do" /></h2>
-      <ul>
-        {s.services.map((x) => <li key={x.id} className="svc" data-rise=""><h3>{x.title}</h3><p>{x.description}</p></li>)}
-      </ul>
-    </section>
-  );
 }
 
 /** A cut-out portrait stands in the light with the name behind it; the copy follows below. */
@@ -65,10 +25,10 @@ export function About({ s }: { s: SiteSettings }) {
       mm.add(MOTION_OK, () => {
         litWords(root.current!);
         if (cutout) {
-          gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".stand", start: "top 85%", end: "bottom bottom", scrub: true } })
+          gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".stand", start: "top 85%", end: "bottom bottom", scrub: 0.5 } })
             .fromTo(".stand-man", { yPercent: 16, scale: 0.94 }, { yPercent: 0, scale: 1, duration: 0.62, ease: "power2.out" }, 0)
-            .fromTo(".stand-a", { xPercent: 45, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
-            .fromTo(".stand-b", { xPercent: -45, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
+            .fromTo(".stand-a", { xPercent: 45, rotationY: -70, transformPerspective: 900, opacity: 0 }, { xPercent: 0, rotationY: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
+            .fromTo(".stand-b", { xPercent: -45, rotationY: 70, transformPerspective: 900, opacity: 0 }, { xPercent: 0, rotationY: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.14)
             .fromTo(".stand-role", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.2 }, 0.55)
             .to(".stand-man", { scale: 1.05, duration: 0.38 }, 0.62);
         } else {
@@ -123,8 +83,21 @@ export function About({ s }: { s: SiteSettings }) {
 
 export function Contact({ s }: { s: SiteSettings }) {
   const c = s.contact;
+  const root = useRef<HTMLElement>(null);
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        // The form stands up out of the floor as it arrives.
+        const panel = root.current!.querySelector<HTMLElement>(".contact-in")!;
+        const stop = glide(panel, "top 105%", "top 45%", (k) => { panel.style.transform = k > 0 && k < 1 ? `perspective(1200px) translate3d(0,${((1 - k) * 70).toFixed(1)}px,0) rotateX(${((1 - k) * -32).toFixed(2)}deg)` : "none"; });
+        return () => { stop(); panel.removeAttribute("style"); };
+      });
+    },
+    { scope: root },
+  );
   return (
-    <section id="contact" data-scene="contact" className="contact" aria-labelledby="contact-title">
+    <section ref={root} id="contact" data-scene="contact" className="contact" aria-labelledby="contact-title">
       <h2 id="contact-title"><Flip text={c.headlineLine1} /><br /><Flip text={c.headlineLine2} /></h2>
       <div className="contact-in">
         <div className="contact-side" data-rise="">

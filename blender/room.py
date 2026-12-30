@@ -22,12 +22,12 @@ fl=mat('fl',(.01,.011,.011),0,.13,bump=.9);fl.node_tree.nodes['Principled BSDF']
 mesh('floor',[(-80,-60,0),(80,-60,0),(80,60,0),(-80,60,0)],[(0,1,2,3)],fl,smooth=False)
 dark=mat('dk',(.01,.011,.011),.6,.35);slab=mat('sl',(.022,.025,.024),.3,.3,coat=.4)
 H=8.6;W=H*9/16;Y=9;Z=H/2+.9;PW=1.5 if FIN else .55
-picture('mid',W,H,(0,Y,Z),0,E+f'muscle-guide-{K}.jpg',PW)
+picture('mid',W,H,(0,Y,Z),0,E+f'chest-{K}.jpg',PW)
 box('cs',(W+.12,.5,H+.12),(0,Y+.3,Z),dark,.03);box('ft',(W*.8,1.2,.9),(0,Y+.4,.45),dark,.03)
 h=7.2;w=h*9/16
 for i in range(3):
     a=(.352 if T else .40)+.335*i;R=14.2
-    for sg,n in((-1,['shoulders','coach','full-body'][i]),(1,['full-body','shoulders2','coach'][i])):
+    for sg,n in((-1,['safer-lifts','coach','shoulders'][i]),(1,['shoulders2','full-body','coach'][i])):
         x=sg*R*math.sin(a);y=Y-14.2+R*math.cos(a)
         picture(f's{i}',w,h,(x,y,h/2+.9),-sg*a,E+f'{n}-{K}.jpg',PW*.92)
         c=box('c',(w+.12,.4,h+.12),(x+sg*.24*math.sin(a),y+.24*math.cos(a),h/2+.9),dark,.03);c.rotation_euler=(0,0,-sg*a)

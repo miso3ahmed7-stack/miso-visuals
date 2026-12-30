@@ -4,7 +4,7 @@ import type { SiteSettings } from "@/lib/types";
 import { makeClip } from "./clip";
 import { makeStage, picture, type Box, type Tex } from "./gl";
 import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
-import Rich from "./Rich";
+import Intro from "./Intro";
 
 const UPRIGHT = "(max-width: 860px) and (orientation: portrait)";
 /** How far the camera stands from the big screen and from the timeline in front of it, in the units of blender/room.py. */
@@ -48,7 +48,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
         /* The pictures of the room, and the reel on its screen. */
         const tall = matchMedia(UPRIGHT).matches, big = !tall && innerWidth * devicePixelRatio > 2200;
         const layers: Tex[] = [];
-        const clip = gl && makeClip(gl, pin, { film: "/videos/muscle-guide-pair.mp4", still: "/videos/muscle-guide-pair.webp", pair: true }, () => { ready++; dirty = true; });
+        const clip = gl && makeClip(gl, pin, { film: "/videos/chest-pair.mp4", still: "/videos/chest-pair.webp", pair: true }, () => { ready++; dirty = true; });
         if (gl) ["raw-bg", "fin-bg", "raw-fg", "fin-fg"].forEach((n, i) => {
           layers[i] = gl!.tex();
           picture(`/hero/${tall ? "tall" : "wide"}-${n}${big ? "-2x" : ""}.webp`).then((b) => { if (gl?.alive) gl.fill(layers[i], b, b.width, b.height); b.close(); ready++; dirty = true; }).catch(() => {});
@@ -184,19 +184,4 @@ export default function Hero({ s }: { s: SiteSettings }) {
       <Intro text={s.intro.text} />
     </>
   );
-}
-
-/** The one paragraph that says what the work is, lit word by word as it is read. */
-function Intro({ text }: { text: string }) {
-  const root = useRef<HTMLElement>(null);
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        gsap.fromTo("[data-w]", { opacity: 0.16 }, { opacity: 1, stagger: 0.1, duration: 0.3, ease: "none", scrollTrigger: { trigger: root.current, start: "top 62%", end: "bottom 72%", scrub: true } });
-      });
-    },
-    { scope: root },
-  );
-  return <section ref={root} data-scene="tunnel" className="intro-in" aria-label="What we do"><p className="intro"><Rich text={text} /></p></section>;
 }

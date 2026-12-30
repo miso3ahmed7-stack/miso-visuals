@@ -128,7 +128,7 @@ export default function Guide() {
           const r = box(".reel")!, to = page.facing, k = 0.85;
           return { x: W / 2 - to * arm(k), y: on(r.top + (small ? 0 : 6), k), s: k, pose: "push", yaw: to * 1.35, pace: Math.abs(page.slide), key: `play${to}`, ride: true, leap: true, side: "right", lift: small ? 64 : 0, look: [to * 0.9, 0.1] };
         }
-        case ".services": return { ...dock, x: small ? dock.x : W * 0.55, key: "services", pose: "point", dir: [-1, 0.22], look: [-0.9, -0.2] };
+        case ".services": return { ...dock, key: "services", pose: "point", dir: [-1, 0.22], look: [-0.9, -0.2] };
         case ".team": {
           const list = small ? box(".desk ol")! : null;
           return { ...dock, y: list && list.top < H ? Math.min(dock.y, on(list.top - 6, size)) : dock.y, key: "team", pose: "vibe", look: [-0.5, 0] };

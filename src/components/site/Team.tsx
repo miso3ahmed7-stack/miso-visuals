@@ -21,7 +21,7 @@ function Count({ value }: { value: number }) {
 /** Length of the closing dive, in desks. */
 const DIVE = 0.9;
 /** The scene, filmed in advance: public/desk, evenly spaced over the whole run. */
-const FILMED = { n: 96, w: 810, h: 1753 };
+const FILMED = { n: 191, w: 810, h: 1753 };
 
 /** Who does the work: the claim, the numbers, then one shot handed from desk to desk as you scroll. */
 export default function Team({ s }: { s: SiteSettings }) {
@@ -44,7 +44,7 @@ export default function Team({ s }: { s: SiteSettings }) {
         const st = ScrollTrigger.create({ trigger: desk, start: "top top", end: "bottom bottom" });
         // The film is fetched when the section is a screen or two away.
         ScrollTrigger.create({ trigger: el, start: "top 200%", once: true, onEnter: () => {
-          void import("./flipbook").then((m) => { if (dead) return; book = m.makeFlipbook(canvas.current!, { ...FILMED, src: (i) => `/desk/${String(i + 1).padStart(2, "0")}.webp` }); book.load(); });
+          void import("./flipbook").then((m) => { if (dead) return; book = m.makeFlipbook(canvas.current!, { ...FILMED, src: (i) => `/desk/${String(i + 1).padStart(3, "0")}.webp` }); book.load(); });
         } });
         ScrollTrigger.create({ trigger: desk, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; } });
         const tick = (_: number, ms: number) => {
