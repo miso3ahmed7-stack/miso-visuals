@@ -304,6 +304,10 @@ html[data-js]:not([data-motion="off"]) [data-rise][data-in] { opacity: 1; animat
 .takes .picker button::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px; background: rgb(238 243 239 / 0.22); }
 .takes .picker button::after { bottom: auto; top: 15px; height: 2px; transform: scaleX(var(--k)); transition: none; }
 .takes .picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The two names of a take read over any light behind them. */
+.takes .tags span { padding: 3px 10px; border-radius: 99px; background: rgb(3 5 4 / 0.66); }
+.takes .tags { z-index: 1; }
+
 /* Keeps the words clear of the lamps behind them. */
 .scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(3 5 4 / 0.86), rgb(3 5 4 / 0.55) 30%, transparent 48%); }
 .work .scrim { background: linear-gradient(transparent 74%, rgb(3 5 4 / 0.82) 92%); }
@@ -340,7 +344,7 @@ html[data-js]:not([data-motion="off"]) [data-rise][data-in] { opacity: 1; animat
 .team { position: relative; background: var(--ink); }
 .team::before { content: ""; position: absolute; z-index: 3; inset: 0 0 auto; height: 60px; border-top: 1px solid rgb(238 243 239 / 0.2); border-radius: inherit; pointer-events: none; }
 .team-head { position: relative; isolation: isolate; padding: 21vh var(--gut) 14vh; }
-.team-head > .stage { z-index: -1; }
+.team-head > .stage { z-index: -1; inset: auto 0 0; height: 100vh; height: 100lvh; mask-image: linear-gradient(transparent, #000 34%); }
 .team h2 { font-size: min(7.6vw, 9rem); line-height: 0.95; letter-spacing: -0.055em; }
 .team-head > p { margin: 6vh 0 0 auto; max-width: 36ch; font-size: clamp(1.15rem, 1.7vw, 1.75rem); line-height: 1.35; }
 .stats { list-style: none; margin: 13vh 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px clamp(24px, 4vw, 64px); }
@@ -462,14 +466,23 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 .more textarea { display: block; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid rgb(238 243 239 / 0.4); background: none; color: inherit; font: inherit; line-height: 1.5; resize: vertical; transition: border-color 0.3s; }
 .more textarea:focus { outline: none; border-color: var(--neon); }
 .site .brief-go { min-height: 60px; padding: 0 32px; font-size: 1.1rem; }
-.contact footer { margin-top: 18vh; padding-top: 30px; border-top: 1px solid var(--line); }
+/* The last scene: the name */
+.finale { position: relative; background: #000; }
+.finale-run { height: 430vh; }
+.finale h2 { position: absolute; left: 0; right: 0; top: 43svh; transform: translateY(-50%); text-align: center; font-size: min(10.6vw, 24svh); }
+.finale h2 b { color: var(--neon); font-weight: inherit; }
+.finale[data-gl] h2 { opacity: 0; }
+.finale-copy { position: absolute; left: var(--gut); right: var(--gut); bottom: calc(clamp(40px, 9svh, 96px) + var(--bar)); display: grid; justify-items: center; gap: 26px; text-align: center; }
+.finale-copy p { font-size: clamp(1.25rem, 2.4vw, 2.5rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; text-shadow: 0 2px 24px #000; }
+.finale-copy .btn { min-height: 60px; padding-inline: 38px; font-size: 1.1rem; }
+.foot { position: relative; padding: 9vh var(--gut) 28px; background: var(--ink); }
+.foot .foot-end { margin-top: 9vh; }
+.foot-end a { color: inherit; }
 .foot-cols { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 40px 32px; }
 .foot-cols nav, .foot-cols div { display: grid; justify-items: start; align-content: start; }
 .foot-cols a, .site .foot-cols button { min-height: 36px; display: inline-flex; align-items: center; color: #c6d0ca; text-decoration: none; transition: color 0.3s; }
 .foot-cols a:hover, .site .foot-cols button:hover { color: var(--text); }
 .foot-line { max-width: 14ch; font-size: clamp(1.4rem, 2.2vw, 2.4rem); font-weight: 500; letter-spacing: -0.04em; line-height: 1.05; }
-.foot-mark { display: flex; align-items: flex-end; width: 100%; margin: 10vh 0 22px !important; font-family: var(--f-display); font-weight: 800; font-variation-settings: "wdth" 104; font-size: calc((100vw - 2 * var(--gut)) / var(--n) / 0.735); line-height: 0.76; letter-spacing: -0.012em; white-space: nowrap; }
-.foot-mark b { flex: 1; height: 0.11em; margin: 0 0.07em 0.035em; background: var(--neon); }
 .foot-end { display: flex; justify-content: space-between; gap: 16px; color: var(--mute); font-size: 0.9rem; }
 
 @media (max-width: 1080px) {
@@ -558,6 +571,7 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .rig { left: 50%; transform-origin: 50% 50%; }
   .shot-glow { left: 50%; }
   .scrim, .work .scrim { background: linear-gradient(rgb(3 5 4 / 0.5), transparent 20%, transparent 62%, rgb(3 5 4 / 0.84) 76%); }
+  .takes .scrim { background: linear-gradient(rgb(3 5 4 / 0.8) 11%, transparent 21%, transparent 62%, rgb(3 5 4 / 0.84) 76%); }
   .takes { --mh: min(51svh, 128vw); --step: 100vh; --top: 78px; }
   .takes h2 { top: var(--top); max-width: none; font-size: 6.7vw; white-space: nowrap; }
   .takes .picker { left: var(--gut); right: var(--gut); width: auto; top: calc(var(--top) + 7vw + 4px); }
@@ -577,7 +591,9 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
   .contact { padding-top: 14vh; }
   .contact h2 { font-size: 9.3vw; }
   .site .brief-go { width: 100%; }
-  .contact footer { margin-top: 12vh; }
+  .finale-run { height: 360vh; }
+  .finale h2 { font-size: 19vw; }
+  .foot { padding-bottom: 110px; }
   .foot-cols { grid-template-columns: 1fr 1fr; }
   .foot-line { grid-column: 1/-1; }
   .foot-end { flex-direction: column; gap: 2px; }
@@ -618,7 +634,7 @@ html[data-motion="off"] {
   .hero .playline { transform: translate3d(50vw, calc(var(--top) - 30px), 0); }
   .site *, .site *::before { animation: none !important; transition: none !important; }
   .reel { transform: none; }
-  .hero, .process, .stand, .desk, .worlds, .intro-in, .services { height: auto; }
+  .finale-run, .hero, .process, .stand, .desk, .worlds, .intro-in, .services { height: auto; }
   .intro-in .pin, .services .pin { position: relative; height: auto; overflow: visible; padding: 14vh var(--gut); }
   .services ul { position: static; display: grid; gap: 24px; margin-top: 7vh; }
   .svc { position: relative; min-height: 420px; }
@@ -628,6 +644,8 @@ html[data-motion="off"] {
   .world-copy { grid-area: auto; visibility: visible; opacity: 1; pointer-events: auto; }
   .world-copy h3 i { transform: none; }
   .hero .pin { position: relative; }
+  .finale .pin { height: 80svh; position: relative; }
+  .finale-copy { opacity: 1 !important; visibility: visible !important; transform: none !important; }
   .intro-in { padding-block: 12vh; }
   .process .pin, .desk .pin { position: relative; height: auto; overflow: visible; }
   .process .pin { padding: 14vh 0; gap: 40px; }

@@ -75,18 +75,18 @@ export default function Desks({ go }: { go: (front: number, at: number) => void 
         const order = REELS.map((_, i) => ({ i, z: see(X(i), 0, depth(i)).z })).sort((a, b) => a.z - b.z), lines: Light[] = [];
         for (const { i } of order) {
           const c = clips[i], d = Math.abs(i - cur);
-          if (!c?.tex.w || d > 2.6) continue;
-          const [raw, fin] = c.boxes(w / h), on = i === front ? calm : 0, /* On a wide view the list stands where the desks already passed would be. */ shade = lit * (1 - (i < cur && !phone ? 0.97 : 0.72) * clamp(d * (i < cur && !phone ? 1.5 : 1))), Z = depth(i), nx = Math.sin(face(i)), nz = Math.cos(face(i)), rx = Math.cos(face(i)), rz = -Math.sin(face(i));
+          if (!c?.tex.w || d > 2.6 || (i < cur && !phone && d > 0.65)) continue;
+          const [raw, fin] = c.boxes(w / h), on = i === front ? calm : 0, /* On a wide view the list stands where the desks already passed would be, so those dissolve. */ alpha = i < cur && !phone ? clamp(1.25 - d * 1.9) : 1, shade = lit * (1 - 0.72 * clamp(d)), Z = depth(i), nx = Math.sin(face(i)), nz = Math.cos(face(i)), rx = Math.cos(face(i)), rz = -Math.sin(face(i));
           /** A point on this desk: across the screen, down, and out of it. */
           const P3 = (u: number, v: number, o: number): [number, number, number] => [X(i) + u * rx + o * nx, v, Z + u * rz + o * nz];
           const put = (u: number, v: number, o: number, qw: number, qh: number, tex: Tex, b: Box, opt: Parameters<typeof q>[8] = {}, turn = 0) => q(...P3(u, v, o), face(i) + turn, qw, qh, tex, b, opt);
           // Motion and effects start from the raw take; the others show the finished piece.
           const split = i === 3 ? ease(on * clamp(T / 1.2)) : 0, base = i === 2 ? raw : fin, floor = see(...P3(0, h / 2, 0));
           gl.light([{ kind: "ring", x: floor.sx, y: floor.sy + 6, w: w * 1.9 * floor.k, h: w * 0.3 * floor.k, color: GREEN, power: AIR.ring * (0.22 + 0.55 * on) * lit * (i < cur && !phone ? clamp(1 - d * 1.5) : 1 - clamp(d - 1)) }]);
-          put(0, h + 8, 0, w, h, c.tex, base, { shade, mirror: 0.55, plain: i !== front });
+          put(0, h + 8, 0, w, h, c.tex, base, { shade, alpha, mirror: 0.55, plain: i !== front });
           // the screen is a slab
           const m = Math.sign(face(i) + th), deep = w * 0.07;
-          if (Math.abs(face(i) + th) > 0.05) q(...P3((-m * w) / 2, 0, -deep / 2), face(i) - Math.PI / 2, deep, h, c.tex, [base[0] + (m > 0 ? 0 : base[2] * 0.97), base[1], base[2] * 0.03, base[3]], { shade: shade * 0.5, radius: 0, edge: 0.3 * shade });
+          if (Math.abs(face(i) + th) > 0.05) q(...P3((-m * w) / 2, 0, -deep / 2), face(i) - Math.PI / 2, deep, h, c.tex, [base[0] + (m > 0 ? 0 : base[2] * 0.97), base[1], base[2] * 0.03, base[3]], { shade: shade * 0.5, alpha, radius: 0, edge: 0.3 * shade });
           if (i === 3 && split > 0.01) {
             // VFX: the take, and the finished layer lifted off it, with the cut running between them
             const k = 0.5 + 0.46 * Math.sin(T * 0.9 - 1.3), lift = w * 0.42 * split, sh = (w * 0.2) * split;
@@ -95,7 +95,7 @@ export default function Desks({ go }: { go: (front: number, at: number) => void 
             put(sh, 0, lift, w, h, c.tex, raw, { shade, alpha: 0.16 + 0.84 * (1 - split), edge: 0.12 });
             put(sh - w / 2 + (w * k) / 2, 0, lift, w * k, h, c.tex, [fin[0], fin[1], fin[2] * k, fin[3]], { shade, edge: 0.16 });
             lines.push(rod(P3(sh - w / 2 + w * k, -h * 0.54, lift), P3(sh - w / 2 + w * k, h * 0.54, lift), GREEN, 0.95 * on * split));
-          } else put(0, 0, 0, w, h, c.tex, base, { shade, edge: 0.16 * shade });
+          } else put(0, 0, 0, w, h, c.tex, base, { shade, alpha, edge: 0.16 * shade });
           if (on < 0.02) continue;
           const e = (k: number) => back(clamp((T - k) / 0.9)) * on;
           if (i === 0) {
@@ -154,7 +154,7 @@ export default function Desks({ go }: { go: (front: number, at: number) => void 
         mouse.x = damp(mouse.x, aim.x, 3, dt);
         mouse.y = damp(mouse.y, aim.y, 3, dt);
         const near = Math.round(at);
-        if (Math.abs(at - near) < 0.32) since[near] += dt;
+        if (Math.abs(at - near) < 0.32) since[near] += Math.min(0.3, ms / 1000);
         paint(ms);
       };
       const aim = { x: 0, y: 0 }, watch = (e: PointerEvent) => { if (e.pointerType === "mouse") { aim.x = (e.clientX / innerWidth) * 2 - 1; aim.y = (e.clientY / innerHeight) * 2 - 1; } };

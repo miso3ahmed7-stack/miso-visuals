@@ -182,7 +182,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           const a = Math.floor(at), f = at - a, turned = a + (f < 0.5 ? 4 * f ** 3 : 1 - (2 - 2 * f) ** 3 / 2), front = Math.min(n - 1, Math.round(turned)), off = turned - front;
           lean = damp(lean, (takes[front].x - 50) * 0.0022, 6, dt);
           yaw = Math.sin(t * 0.55) * 0.085 + lean;
-          perform(front, off, dt);
+          perform(front, off, Math.min(0.3, ms / 1000)); // by the clock, so it is no slower on a slow phone
           cast(front, off, g > 0.3);
           clips.forEach((c) => c?.fin.update());
           ready(front + 1);

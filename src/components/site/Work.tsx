@@ -122,7 +122,7 @@ export default function Work({ projects }: { projects: Project[] }) {
         const paint = (now: number, ms: number, dive: number) => {
           if (!gl) return;
           const cards = Array.from({ length: n }, (_, i) => ({ i, ...spot(i) })).sort((a, b) => a.z - b.z);
-          const { x, y, w, h } = size, a = clamp(ring.g * 2 - 1), front_ = clips[mod(Math.round(ring.cur)) % total], calm = isPhone() ? 0.5 : 1;
+          const { x, y, w, h } = size, a = clamp(ring.g * 2 - 1), front_ = clips[mod(Math.round(ring.cur)) % total], calm = (isPhone() ? 0.5 : 1) * (studio?.ready ? 0.45 : 1);
           const box = front_?.boxes(w / h)[1];
           // A lamp over the front of the stage, and the colours of the reel that plays there. The nearest screens stand in front of it, so none of them is veiled.
           gl.begin(now, ms, {
@@ -159,7 +159,7 @@ export default function Work({ projects }: { projects: Project[] }) {
           for (const o of cards) {
             if (!lamp && o.c > 0.55) { lamp = true; gl.pour(); }
             const clip = clips[o.i % total], alpha = clamp(ring.g * 7 - 0.6 - (Math.abs(o.d) / n) * 3);
-            if (!clip || !clip.tex.w || alpha <= 0.01 || (o.c < -0.1 && calm < 1)) continue; // a phone never sees the far side
+            if (!clip || !clip.tex.w || alpha <= 0.01 || (o.c < -0.1 && isPhone())) continue; // a phone never sees the far side
             const [raw, fin] = clip.boxes(size.w / size.h), q = { x: o.x, y: o.y, w: size.w, h: size.h, z: o.z, ry: o.ry, lens: size.P, eye: [size.ex, size.ey] as [number, number], raw: clip.tex, fin: clip.tex, rawBox: raw, finBox: fin, cut: size.cut, radius: 8 };
             const lit = 1 - Math.min(0.88, (1 - o.c) * 1.15);
             // What the floor gives back of each screen

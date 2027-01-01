@@ -115,6 +115,31 @@ void main(){int n=int(k.x),i=gl_VertexID%(n*n),ch=gl_VertexID/(n*n);vec2 p=(vec2
  vec2 s=at.xy+vec2((p.x+float(ch)-1.5)*.315,.5-v)*at.zw;c=(ch==0?vec3(1.,.22,.2):ch==1?vec3(.2,1.,.45):vec3(.25,.45,1.))*k.y;gl_PointSize=k.z;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
 const SCOPEF = `#version 300 es
 precision mediump float;in vec3 c;out vec4 o;void main(){o=vec4(c,0.);}`;
+/* The name made of frames: hundreds of whole pictures in flight, each ending as one tile of a letter, cut to its shape. */
+const MOSV = `#version 300 es
+in vec2 p;in vec4 cell;uniform vec2 res,name,pile;uniform vec4 at,k;out vec2 uv,m;out float e,near;out vec2 q_;
+float h(float n){return fract(sin(n*127.1)*43758.5453);}
+void main(){float s=cell.z,r=h(s*91.7),r2=h(s*37.3),late=mix(cell.x,s,.55);
+ e=clamp((k.x*1.75-late*.75),0.,1.);e=e*e*(3.-2.*e);float o=1.-e;
+ vec2 tile=at.zw/name,T=(cell.xy-.5)*at.zw;
+ float a=s*80.+k.y*.05+o*o*1.9*(r-.35),R=(.32+.95*r2)*max(res.x,res.y)*.72;
+ vec3 from=vec3(cos(a)*R,sin(a)*R*.8,mix(-3400.,-500.,r)+k.x*900.);
+ vec3 c=mix(from,vec3(T,0.),e);c.z+=sin(e*3.14159)*(240.+260.*r2);c.xy+=sin(k.y*vec2(.5,.7)+s*50.)*14.*o;
+ vec2 card=vec2(.5625,1.)*k.z,size=mix(card,tile*1.012,e*e);vec2 q=(p-.5)*size;
+ float ry=o*(r-.5)*5.5,rz=o*(r2-.5)*1.8,rx=o*(s-.5)*3.;
+ q=vec2(q.x*cos(rz)-q.y*sin(rz),q.x*sin(rz)+q.y*cos(rz));vec3 w=vec3(q.x*cos(ry),q.y*cos(rx),-q.x*sin(ry)+q.y*sin(rx));c+=w;
+ float P=1300.,d=(P-c.z)/P;vec2 v=at.xy*d+c.xy;if(k.w>0.)v.y=2.*k.w*d-v.y;
+ q_=p;m=cell.xy+(p-.5)/name;near=clamp(1.3+c.z/2600.,.1,1.);
+ // its own whole picture at first, its part of the letter's picture in the end
+ vec2 part=vec2(fract(m.x*pile.x),m.y);uv=(vec2(mod(cell.w,4.),floor(cell.w/4.))+mix(p,vec2(mod(cell.x*pile.x,1.)+(p.x-.5)*pile.x/name.x,mix(.14,.86,m.y)),e)*vec2(.985)+.0075)/4.;
+ gl_Position=c.z>P*.92?vec4(2.,2.,2.,1.):vec4(v.x*2./res.x-d,d-v.y*2./res.y,0.,d);}`;
+const MOSF = `#version 300 es
+precision highp float;in vec2 uv,m,q_;in float e,near;out vec4 o;uniform sampler2D A,B;uniform vec4 f;
+void main(){vec4 ink=texture(B,m);float a=mix(1.,ink.a,smoothstep(.82,1.,e));if(a<.01)discard;vec3 c=texture(A,uv).rgb*near*mix(1.,1.14,e);
+ vec2 b=abs(q_-.5);c+=(1.-e)*.22*step(.485,max(b.x,b.y));
+ float lit=smoothstep(f.x+.004,f.x-.004,m.x)*step(.001,f.x),hot=exp(-abs(m.x-f.x)*26.)*step(.001,f.x)*step(f.x,1.05);
+ c=mix(c,ink.rgb/max(ink.a,.01),lit*f.y)+vec3(.15,1.,.5)*hot*.9;
+ if(f.z>0.)a*=f.z*max(0.,1.-(1.-m.y)*2.2);o=vec4(c*a,a);}`;
 const DUSTF = `#version 300 es
 precision mediump float;in vec4 c;in float soft;out vec4 o;uniform float cut;
 void main(){if(gl_FragCoord.x<cut)discard;float r=length(gl_PointCoord-.5)*2.;float a=mix(exp(-r*r*4.5),smoothstep(1.,.82,r)*(.55+.45*r),soft);o=vec4(c.rgb*c.a*a,0.);}`;
@@ -160,11 +185,13 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   /** The program, null if it failed, undefined while it is still being compiled. */
   const built = (x: WebGLProgram) => (later && !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR) ? undefined : gl.getProgramParameter(x, gl.LINK_STATUS) ? x : null);
   const first = start(VERT, LOOK), job = { air: start(AIRV, AIRF), dust: start(DUSTV, DUSTF), sip: start(VERTSIP, SIPF), out: start(AIRV, SPILLF), pour: start(VERTSIP, POURF) };
+  let mos: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; set: WebGLVertexArrayObject; n: number } | null | undefined;
   let scope: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; none: WebGLVertexArrayObject } | null | undefined;
   const pr = gl.getProgramParameter(first, gl.LINK_STATUS) ? first : null;
   if (!pr) return null;
   gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -186,9 +213,10 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   let ratio = full;
   const gone = (e: Event) => { e.preventDefault(); dead = true; lost(); };
   canvas.addEventListener("webglcontextlost", gone);
-  const size = () => {
-    W = canvas.clientWidth || 1;
-    H = canvas.clientHeight || 1;
+  /** Without numbers it measures its canvas; a canvas that is not on the page has to be told. */
+  const size = (w0?: number, h0?: number) => {
+    W = w0 ?? (canvas.clientWidth || W);
+    H = h0 ?? (canvas.clientHeight || H);
     const k = Math.min(ratio, 2600 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
   };
@@ -267,7 +295,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
     get alive() { return !dead; },
     tex(): Tex { const t = gl.createTexture()!; return { t, w: 0, h: 0 }; },
     /** Put a picture (with smaller copies for when it is far away) or the current frame of a video into a texture. */
-    fill(x: Tex, src: ImageBitmap | HTMLImageElement | HTMLVideoElement, w: number, h: number) {
+    fill(x: Tex, src: ImageBitmap | HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, w: number, h: number) {
       if (dead) return;
       const film = src instanceof HTMLVideoElement;
       gl.activeTexture(gl.TEXTURE0);
@@ -378,6 +406,43 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.uniform4f(dust.u.k, (now_ / 1000) % 3000, q.shift ?? 0, canvas.width / W, q.power);
       gl.uniform1f(dust.u.cut, ((q.cut ?? -9) / W) * canvas.width);
       gl.drawArrays(gl.POINTS, 0, q.n ?? 130);
+      gl.bindVertexArray(null);
+      gl.useProgram(pr);
+    },
+    /** The tiles of a name: for each, where it ends up (0-1 across and down), a seed, and its picture in the sheet. */
+    tiles(data: Float32Array) {
+      if (!mos) { const p = start(MOSV, MOSF); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { mos = null; return; } mos = { p, u: names(p, ["res", "name", "pile", "at", "k", "f", "A", "B"]), set: gl.createVertexArray()!, n: 0 }; }
+      gl.bindVertexArray(mos.set);
+      const a = gl.getAttribLocation(mos.p, "p"), b = gl.getAttribLocation(mos.p, "cell");
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(b);
+      gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(b, 1);
+      gl.bindVertexArray(null);
+      mos.n = data.length / 4;
+    },
+    /** `k`: 0 in flight, 1 in place. `cut`: how far across the name the playhead is; what it has passed turns to light. `floor`: draw the reflection in it. */
+    name(q: { sheet: Tex; mask: Tex; x: number; y: number; w: number; h: number; grid: [number, number]; pile: number; card: number; k: number; cut: number; glow: number; floor?: number; mirror?: number }) {
+      if (dead || !mos || !q.sheet.w || !q.mask.w) return;
+      gl.useProgram(mos.p);
+      gl.bindVertexArray(mos.set);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, q.sheet.t);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, q.mask.t);
+      gl.uniform1i(mos.u.A, 0);
+      gl.uniform1i(mos.u.B, 1);
+      gl.uniform2f(mos.u.res, W, H);
+      gl.uniform2f(mos.u.name, ...q.grid);
+      gl.uniform2f(mos.u.pile, q.pile, 1);
+      gl.uniform4f(mos.u.at, q.x, q.y, q.w, q.h);
+      gl.uniform4f(mos.u.k, q.k, (now_ / 1000) % 3000, q.card, q.floor ?? 0);
+      gl.uniform4f(mos.u.f, q.cut, q.glow, q.mirror ?? 0, 0);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mos.n);
       gl.bindVertexArray(null);
       gl.useProgram(pr);
     },

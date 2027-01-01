@@ -74,32 +74,49 @@ const SETS: Record<string, (v: View) => Set> = {
 /** How much of the studio is seen behind each: little where there is text to read. */
 const HALL: Record<string, number> = { deck: 0.75, team: 0.5, shot: 0.6, finale: 0.42, stand: 0.4 };
 
+/** One drawing surface for all of them, off the page: a phone allows a handful, and these scenes are never more than two at a time. */
+let desk: { canvas: HTMLCanvasElement; gl: Stage } | null | undefined;
+const shared = () => {
+  if (desk === undefined) {
+    const canvas = document.createElement("canvas"), gl = makeStage(canvas, () => { desk = undefined; }, true);
+    desk = gl ? { canvas, gl } : null;
+  }
+  return desk;
+};
+
 /** The light of a scene whose pictures are not on a canvas: lamps with mist in them, circles of light tube, dust. */
 export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The section it belongs to. */ at: string }) {
   const plate = useRef<HTMLCanvasElement>(null);
   useGSAP(() => {
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
-      const canvas = plate.current!, hall = canvas.previousElementSibling as HTMLElement, host = canvas.closest<HTMLElement>(at)!;
-      let gone = false, gl: Stage | null = null, live = false, t = 0, wait = 1, on = 0;
-      const st = ScrollTrigger.create({ trigger: host, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) on = 0; }, onRefresh: () => { gl?.size(); wait = 1; } });
-      const early = ScrollTrigger.create({ trigger: host, start: "top 220%", once: true, onEnter: () => whenIdle(() => { if (gone) return; gl = makeStage(canvas, () => { gl = null; }, true); gl?.size(); }) });
+      const canvas = plate.current!, pen = canvas.getContext("2d")!, hall = canvas.previousElementSibling as HTMLElement, host = canvas.closest<HTMLElement>(at)!;
+      let gone = false, ready = false, live = false, t = 0, wait = 1, on = 0, W = 1, F = 1;
+      const measure = () => { W = canvas.clientWidth || 1; F = canvas.clientHeight || 1; canvas.width = W; canvas.height = F; wait = 1; };
+      const st = ScrollTrigger.create({ trigger: host, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) on = 0; }, onRefresh: () => measure() });
+      const early = ScrollTrigger.create({ trigger: host, start: "top 220%", once: true, onEnter: () => whenIdle(() => { if (!gone) ready = !!shared(); }) });
       const tick = (_: number, ms: number) => {
-        if (!live || !gl || document.hidden) return;
+        if (!live || !ready || document.hidden) return;
         wait += Math.min(0.05, ms / 1000);
         const H = viewHeight(), top = host.getBoundingClientRect().top;
         if (top < H * 0.45) on = Math.min(1, on + (Math.min(0.05, ms / 1000)) * 0.75);
+        hall.style.opacity = (strike(on, 1, 2) * (HALL[set] ?? 0.6) * (isPhone() ? 0.7 : 1)).toFixed(3);
         if (wait < 0.03 || (limits.dim && t)) return; // mist moves at a film's pace
+        const d = shared();
+        if (!d) return;
         t += wait;
         wait = 0;
-        hall.style.opacity = (strike(on, 1, 2) * (HALL[set] ?? 0.6) * (isPhone() ? 0.7 : 1)).toFixed(3);
-        const W = canvas.clientWidth, s = SETS[set]({ W, H: set === "team" ? canvas.clientHeight : H, t, on, phone: isPhone() });
-        gl.begin(performance.now(), ms);
-        gl.light(s.lights);
-        gl.dust({ ...s.dust, power: AIR.dust * clamp(on * 1.5), shift: -top / H * 0.25 });
+        const s = SETS[set]({ W, H, t, on, phone: isPhone() });
+        d.gl.size(W, F);
+        d.gl.begin(performance.now(), ms);
+        d.gl.light(s.lights);
+        d.gl.dust({ ...s.dust, power: AIR.dust * clamp(on * 1.5), shift: (-top / H) * 0.25 });
+        pen.globalCompositeOperation = "copy";
+        pen.drawImage(d.canvas, 0, 0, W, F);
       };
+      measure();
       gsap.ticker.add(tick);
-      return () => { gone = true; gsap.ticker.remove(tick); st.kill(); early.kill(); gl?.dispose(); };
+      return () => { gone = true; gsap.ticker.remove(tick); st.kill(); early.kill(); };
     });
   });
   return (

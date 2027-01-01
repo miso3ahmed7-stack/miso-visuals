@@ -1,5 +1,5 @@
 "use client";
-import { useRef, type CSSProperties } from "react";
+import { useRef } from "react";
 import { isCutout, whatsappUrl } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
 import { glide, gsap, MOTION_OK, useGSAP } from "./motion";
@@ -112,21 +112,27 @@ export function Contact({ s }: { s: SiteSettings }) {
         </div>
         <Brief contact={c} brand={s.brand} />
       </div>
-      <footer>
-        <div className="foot-cols">
-          <p className="foot-line">{s.footer.tagline}</p>
-          <nav aria-label="Footer">
-            <a href="#formats">What we make</a><a href="#work">Work</a><a href="#before-after">Before &amp; After</a><a href="#services">Services</a><a href="#team">Team</a><a href="#about">About</a>
-          </nav>
-          <div>
-            <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram</a>
-            <MotionToggle />
-          </div>
-        </div>
-        <p className="foot-mark" aria-hidden="true" style={{ "--n": s.brand.length } as CSSProperties}>{s.brand.includes("_") ? <>{s.brand.split("_")[0]}<b />{s.brand.split("_").slice(1).join("_")}</> : s.brand}</p>
-        <div className="foot-end"><p>© {new Date().getFullYear()} {s.brand}</p><p>{s.footer.note}</p></div>
-      </footer>
     </section>
+  );
+}
+
+/** The way out: the links, and who made it. */
+export function Foot({ s }: { s: SiteSettings }) {
+  const c = s.contact;
+  return (
+    <footer className="foot">
+      <div className="foot-cols">
+        <p className="foot-line">{s.footer.note}</p>
+        <nav aria-label="Footer">
+          <a href="#formats">What we make</a><a href="#work">Work</a><a href="#before-after">Before &amp; After</a><a href="#services">Services</a><a href="#team">Team</a><a href="#about">About</a>
+        </nav>
+        <div>
+          <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram</a>
+          <MotionToggle />
+        </div>
+      </div>
+      <div className="foot-end"><p>© {new Date().getFullYear()} {s.brand}</p><a href="#top">Back to the top</a></div>
+    </footer>
   );
 }

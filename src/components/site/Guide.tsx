@@ -36,7 +36,7 @@ export default function Guide() {
     const text = talk.querySelector("p")!;
     const $ = (s: string) => document.querySelector<HTMLElement>(s);
     const box = (s: string) => $(s)?.getBoundingClientRect();
-    const blocks = [".hero", ".intro-in", ".work", ".index", ".viewer", ".worlds", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact"]
+    const blocks = [".hero", ".intro-in", ".work", ".index", ".viewer", ".worlds", ".services", ".team", ".process", ".stand", ".about", ".about-below", ".contact", ".finale", ".foot"]
       .map((s) => [s, $(s)] as const).filter((b): b is readonly [string, HTMLElement] => !!b[1]);
     let actor: Actor | undefined, dead = false;
     // On set as soon as the page has settled.
@@ -76,8 +76,6 @@ export default function Guide() {
       for (let i = 0; i < blocks.length && tops[i] - scrollY <= H * 0.55; i++) at = blocks[i][0];
       /** Its place when nothing needs moving: the bottom right corner, clear of the reading column. */
       const size = small ? 0.8 : 0.9, dock = { x: small ? W - R * 0.5 : edge(), y: on(H - 8, size), s: size };
-      /** Standing on the green line of the name, wherever that is. */
-      const line = (s: string, k: number) => { const b = box(s)!; return { x: b.left + b.width * (small ? 0.72 : 0.5), y: on(b.top + 2, k), s: k, pose: "wave" as const, ride: true, look: [-0.2, 0] as [number, number] }; };
       switch (at) {
         case ".hero": {
           // Behind the playhead, pushing it whichever way it goes: a hand drags it, or the page runs it across.
@@ -135,9 +133,10 @@ export default function Guide() {
           return { ...dock, y: list && list.top < H ? Math.min(dock.y, on(list.top - 6, size)) : dock.y, key: "team", pose: "vibe", look: [-0.5, 0] };
         }
         case ".stand": return { ...dock, key: "stand", pose: "wave", look: [-0.5, -0.4] };
+        case ".finale": { const c = $(".finale-copy")!; return { ...dock, key: +c.style.opacity > 0.9 ? "end" : "name", pose: +c.style.opacity > 0.9 ? "wave" : "vibe", look: [-0.5, -0.4] }; }
+        case ".foot": return { ...dock, key: "foot", pose: "wave", look: [-0.5, -0.2] };
         case ".contact": {
-          const h = box(".contact h2")!, mark = box(".foot-mark b");
-          if (mark && mark.top < H - 6) return { ...line(".foot-mark b", small ? 0.55 : 0.86), key: "end" };
+          const h = box(".contact h2")!;
           if (h.bottom > H * 0.22) return small
             ? { ...dock, s: 0.64, y: Math.min(dock.y, on(h.bottom + 92, 0.64)), key: "contact", ride: said.has("contact"), lift: 54, pose: "wave", say: "Pick what you need. I'll write the message." }
             : { ...dock, x: W * 0.69, s: 0.54, y: Math.min(dock.y, on(h.bottom, 0.54)), key: "contact", ride: said.has("contact"), side: "right", lift: R * 0.45, pose: "wave", say: "Pick what you need. I'll write the message for you." };
