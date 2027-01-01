@@ -108,6 +108,13 @@ void main(){float i=float(gl_VertexID)+1.,z=h(i*1.7),near=z*z*z;
 /* Soft light is drawn small, once, and poured over the scene. */
 const POURF = `#version 300 es
 precision mediump float;in vec2 uv;out vec4 o;uniform sampler2D A;void main(){o=vec4(texture(A,uv).rgb,0.);}`;
+/* A waveform scope, as on a grading desk: every point is a pixel of the picture, placed by how bright it is. Red, green and blue side by side. */
+const SCOPEV = `#version 300 es
+precision highp float;uniform sampler2D A;uniform vec4 ra,at;uniform vec2 res;uniform vec3 k;out vec3 c;
+void main(){int n=int(k.x),i=gl_VertexID%(n*n),ch=gl_VertexID/(n*n);vec2 p=(vec2(i%n,i/n)+.5)/k.x;vec3 t=texture(A,ra.xy+p*ra.zw).rgb;float v=ch==0?t.r:ch==1?t.g:t.b;
+ vec2 s=at.xy+vec2((p.x+float(ch)-1.5)*.315,.5-v)*at.zw;c=(ch==0?vec3(1.,.22,.2):ch==1?vec3(.2,1.,.45):vec3(.25,.45,1.))*k.y;gl_PointSize=k.z;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
+const SCOPEF = `#version 300 es
+precision mediump float;in vec3 c;out vec4 o;void main(){o=vec4(c,0.);}`;
 const DUSTF = `#version 300 es
 precision mediump float;in vec4 c;in float soft;out vec4 o;uniform float cut;
 void main(){if(gl_FragCoord.x<cut)discard;float r=length(gl_PointCoord-.5)*2.;float a=mix(exp(-r*r*4.5),smoothstep(1.,.82,r)*(.55+.45*r),soft);o=vec4(c.rgb*c.a*a,0.);}`;
@@ -153,6 +160,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   /** The program, null if it failed, undefined while it is still being compiled. */
   const built = (x: WebGLProgram) => (later && !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR) ? undefined : gl.getProgramParameter(x, gl.LINK_STATUS) ? x : null);
   const first = start(VERT, LOOK), job = { air: start(AIRV, AIRF), dust: start(DUSTV, DUSTF), sip: start(VERTSIP, SIPF), out: start(AIRV, SPILLF), pour: start(VERTSIP, POURF) };
+  let scope: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; none: WebGLVertexArrayObject } | null | undefined;
   const pr = gl.getProgramParameter(first, gl.LINK_STATUS) ? first : null;
   if (!pr) return null;
   gl.useProgram(pr);
@@ -370,6 +378,24 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.uniform4f(dust.u.k, (now_ / 1000) % 3000, q.shift ?? 0, canvas.width / W, q.power);
       gl.uniform1f(dust.u.cut, ((q.cut ?? -9) / W) * canvas.width);
       gl.drawArrays(gl.POINTS, 0, q.n ?? 130);
+      gl.bindVertexArray(null);
+      gl.useProgram(pr);
+    },
+    /** Measures the picture in `tex` and draws the result: `n` by `n` samples for each colour. */
+    scope(q: { tex: Tex; box: Box; x: number; y: number; w: number; h: number; power: number; n: number }) {
+      if (dead || q.power <= 0.01 || !q.tex.w) return;
+      if (scope === undefined) { const p = start(SCOPEV, SCOPEF); scope = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["A", "ra", "at", "res", "k"]), none: gl.createVertexArray()! } : null; }
+      if (!scope) return;
+      gl.useProgram(scope.p);
+      gl.bindVertexArray(scope.none);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, q.tex.t);
+      gl.uniform1i(scope.u.A, 0);
+      gl.uniform4f(scope.u.ra, ...q.box);
+      gl.uniform4f(scope.u.at, q.x, q.y, q.w, q.h);
+      gl.uniform2f(scope.u.res, W, H);
+      gl.uniform3f(scope.u.k, q.n, 0.16 * q.power, Math.max(1, (canvas.width / W) * 1.1));
+      gl.drawArrays(gl.POINTS, 0, q.n * q.n * 3);
       gl.bindVertexArray(null);
       gl.useProgram(pr);
     },

@@ -4,6 +4,7 @@ import { pairOf, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
 import { makeClip, type Clip, type ClipSource } from "./clip";
 import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
+import { backdrop, type Backdrop } from "./set";
 import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
 import Player, { playable } from "./Player";
 
@@ -54,7 +55,7 @@ export default function Work({ projects }: { projects: Project[] }) {
         const bars = [...rail.querySelectorAll<HTMLElement>("button")], front = hit.current!; const halves = [...head.querySelectorAll<HTMLElement>("h2 span")];
         const n = total * Math.max(1, Math.ceil(8 / total)); // few projects go round twice, so the ring is always full
         const mod = (i: number) => ((i % n) + n) % n;
-        let gl: Stage | null = null, clips: (Clip | null)[] = [], near = false, asked = false, drawn = false, dirty = true, lead = -1, dwell: ReturnType<typeof setTimeout>;
+        let studio: Backdrop | null = null, gl: Stage | null = null, clips: (Clip | null)[] = [], near = false, asked = false, drawn = false, dirty = true, lead = -1, dwell: ReturnType<typeof setTimeout>;
         let gone = false;
         const flat = () => { el.dataset.flat = ""; ScrollTrigger.refresh(); };
         /** The stage is built when the section is a screen or two away. */
@@ -63,6 +64,7 @@ export default function Work({ projects }: { projects: Project[] }) {
           asked = true;
           gl = makeStage(canvas, () => { clips.forEach((c) => c?.free()); gl = null; flat(); });
           if (!gl) return flat();
+          studio = backdrop(gl, "work");
           clips = projects.map((p) => { const s = sourceOf(p); return s && gl ? makeClip(gl, pin, s, () => { dirty = true; }) : null; });
           measure();
         };
@@ -94,9 +96,9 @@ export default function Work({ projects }: { projects: Project[] }) {
         };
         /** The wall the title hangs in front of: rows of the same reels on the inside of a drum, turning against each other. */
         const wall = (now: number, dive: number) => {
-          if (!gl || ring.wall <= 0.01 || (ring.g > 0.97 && isPhone())) return; // on a phone the ring covers it by then
+          if (!gl || ring.wall <= 0.01 || ring.g > 0.97) return; // by then the camera has come through it into the studio
           const { W, H, P } = size, phone = isPhone(), w = phone ? W * 0.36 : Math.min(W * 0.155, H * 0.3), h = (w * 16) / 9, R = phone ? W * 1.05 : W * 0.66, step = (w * 1.13) / R, t = now / 1000;
-          const back = 0.62 + 0.38 * (1 - ring.wall), fade = 1 - 0.86 * ring.g, z0 = -R * 0.12 - (1 - ring.wall) * 900 + dive * R * 0.72 * (1 - ring.g) - ring.g * R * 0.5;
+          const back = 0.62 + 0.38 * (1 - ring.wall), fade = (1 - ring.g) ** 1.4, z0 = -R * 0.12 - (1 - ring.wall) * 900 + dive * R * 0.72 * (1 - ring.g) - ring.g * R * 0.5;
           const list: { x: number; y: number; z: number; ry: number; j: number; lit: number }[] = [];
           for (let row = -1; row <= 1; row++) {
             if (row === 0 && ring.g > 0.6) continue;
@@ -128,8 +130,8 @@ export default function Work({ projects }: { projects: Project[] }) {
               // Searchlights over the wall while the title stands in front of it
               ...[-1, 1].map((m): Light => ({ kind: "beam", x: size.W * (0.5 + m * 0.4), y: -size.H * 0.08, w: size.H * 0.5, h: size.H * 1.35, turn: m * 0.42 + Math.sin(now / 1500 + m) * 0.3, color: m < 0 ? [1, 0.82, 0.58] : [0.4, 1, 0.74], power: AIR.beam * 1.1 * strike(ring.wall, m < 0 ? 1 : 2, 3) * (1 - ring.g) })),
               { kind: "pool", x: size.W / 2, y: size.H / 2, w: size.W * 1.5, h: size.H * 0.7, color: [0.05, 0.42, 0.24], power: 0.28 * ring.wall * (1 - ring.g) },
-              { kind: "beam", x: x - w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: -0.3, color: [1, 0.8, 0.54], power: AIR.beam * strike(a, 0, 3) },
-              { kind: "beam", x: x + w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: 0.3, color: [0.5, 1, 0.8], power: AIR.beam * 0.8 * strike(a, 1, 3) },
+              { kind: "beam", x: x - w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: -0.3, color: [1, 0.8, 0.54], power: AIR.beam * 0.5 * strike(a, 0, 3) },
+              { kind: "beam", x: x + w * 0.75, y: y - h * 0.86, w: w * 1.7, h: h * 1.65, turn: 0.3, color: [0.5, 1, 0.8], power: AIR.beam * 0.42 * strike(a, 1, 3) },
               { kind: "halo", x, y, w, h, color: [0.8, 0.9, 1], power: AIR.halo * 0.35 * a },
               { kind: "pool", x, y: y + h * 0.56, w: w * 3, h: h * 0.26, color: [1, 0.78, 0.5], power: AIR.pool * 0.5 * a * calm },
               // the lamps themselves, drawn out on the wet floor
@@ -142,6 +144,7 @@ export default function Work({ projects }: { projects: Project[] }) {
             ] : [],
           });
           let lamp = false;
+          studio?.draw(x - (size.ex - x) * 0.35, y - (size.ey - y) * 0.35, h, strike(a, 1, 2) * (isPhone() ? 0.7 : 1));
           wall(now, dive);
           // Two circles of light tube, one over the ring and one in the floor under it, seen in the same perspective.
           const circle = (level: number, grow: number) => {
@@ -149,7 +152,7 @@ export default function Work({ projects }: { projects: Project[] }) {
             const a0 = y + level * near, a1 = y + level * far - size.up;
             return { kind: "ring" as const, x, y: (a0 + a1) / 2, w: Rx * 2 * mid * 1.06, h: Math.abs(a0 - a1) };
           };
-          gl.light([
+          if (!studio?.ready) gl.light([
             { ...circle(-h * 0.62, 0.86), color: [0.3, 1, 0.62], power: AIR.ring * (0.8 + ring.hit * 0.8) * strike(a, 2, 3) },
             { ...circle(h * 0.56, 1.08), color: [0.3, 1, 0.62], power: AIR.ring * (0.6 + ring.hit * 0.9) * strike(a, 2, 3) },
           ]);
@@ -368,6 +371,7 @@ export default function Work({ projects }: { projects: Project[] }) {
           <h2 id="work-title"><span>Selected</span> <span>work</span></h2>
         </div>
         <canvas className="stage" aria-hidden="true" />
+        <i className="scrim" aria-hidden="true" />
         <button ref={hit} type="button" className="hit" data-say="Play" onClick={() => { const i = Math.round(reels.cur); if (reels.cur > -5) show(projects[((i % total) + total) % total]); }}>
           <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>Play with sound</span>
         </button>

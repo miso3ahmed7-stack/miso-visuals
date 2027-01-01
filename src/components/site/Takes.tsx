@@ -4,7 +4,8 @@ import { pairOf, parseInstagram } from "@/lib/media";
 import type { Comparison } from "@/lib/types";
 import { makeClip, type Clip } from "./clip";
 import Flip from "./Flip";
-import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
+import { AIR, makeStage, strike, tube, type Box, type Light, type Stage } from "./gl";
+import { backdrop, type Backdrop } from "./set";
 import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
 
 const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
@@ -34,7 +35,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         const caps = [...el.querySelectorAll<HTMLElement>(".take-cap")], tags = [...el.querySelectorAll<HTMLElement>(".tags span")], bars = [...el.querySelectorAll<HTMLElement>(".picker button")];
         const takes = items.map(() => ({ x: 100, t: 0, done: false }));
         const clips: ({ raw: Clip; fin: Clip } | null)[] = items.map(() => null);
-        let gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, seen = "", run = 1;
+        let studio: Backdrop | null = null, gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, seen = "", run = 1;
         const size = { H: 1, step: 1, x: 0, y: 0, w: 1, h: 1, P: 1200 };
         const measure = () => {
           let x = 0, y = 0;
@@ -56,6 +57,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           asked = true;
           gl = makeStage(canvas, () => { gl = null; flat(); });
           if (!gl) return flat();
+          studio = backdrop(gl, "takes");
           for (const k of [0, 1, -1, -2]) ready(k);
           measure();
         };
@@ -96,8 +98,8 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           const box = c0?.boxes(w / h)[takes[front].x > 60 ? 0 : 1];
           gl.begin(performance.now(), ms, {
             lights: [
-              { kind: "beam", x: x - w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: -0.3 + Math.sin(t * 0.3) * 0.04, color: [1, 0.8, 0.54], power: AIR.beam * strike(lit, 0, 3) },
-              { kind: "beam", x: x + w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: 0.3 + Math.sin(t * 0.3) * 0.04, color: [0.5, 1, 0.8], power: AIR.beam * 0.9 * strike(lit, 1, 3) },
+              { kind: "beam", x: x - w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: -0.3 + Math.sin(t * 0.3) * 0.04, color: [1, 0.8, 0.54], power: AIR.beam * 0.5 * strike(lit, 0, 3) },
+              { kind: "beam", x: x + w * 0.8, y: y - h * 0.9, w: w * 1.8, h: h * 1.7, turn: 0.3 + Math.sin(t * 0.3) * 0.04, color: [0.5, 1, 0.8], power: AIR.beam * 0.45 * strike(lit, 1, 3) },
               { kind: "halo", x, y, w, h, color: [0.45, 1, 0.72], power: AIR.halo * 0.6 * (0.2 + 0.8 * (1 - takes[front].x / 100)) * lit * (1 - Math.abs(off)) },
               { kind: "pool", x, y: y + h * 0.56, w: w * 3, h: h * 0.24, color: [0.7, 1, 0.82], power: AIR.pool * 0.6 * lit * calm },
             ],
@@ -106,8 +108,10 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
               { tex: c0.tex, box, x, y: y + h * 0.56, w: w * 1.3, h: h * 0.04, power: AIR.spill * 0.8 * lit * calm, grow: 0.8 },
             ] : [],
           });
+          // The lamps of the studio strike as the block arrives.
+          studio?.draw(x - yaw * 26, y, h, strike(lit, 1, 2) * (0.92 + busy * 0.08));
           gl.pour();
-          gl.light([
+          if (!studio?.ready) gl.light([
             { kind: "ring", x, y: y - h * 0.6, w: w * 2.3, h: w * 0.42, color: GREEN, power: AIR.ring * (0.7 + busy * 0.5) * strike(lit, 2, 3) * calm },
             { kind: "ring", x, y: y + h * 0.53, w: w * 2.1, h: w * 0.4, color: GREEN, power: AIR.ring * (0.55 + busy * 0.5) * strike(lit, 2, 3) },
           ]);
@@ -130,7 +134,10 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
             const up = LIFT * clamp((1 - cutAt) * 6) * clamp(cutAt * 8), base = { y, h, ry: a, lens: P, eye: [x, y] as [number, number], shade, alpha, radius: 8 };
             const both = { raw: c.raw.tex, fin: c.fin.tex, rawBox: raw, finBox: fin };
             const s0 = spot(a, 0, 0, z), fw = w * (1 - cutAt), s1 = spot(a, (w * cutAt) / 2, up, z), line = spot(a, w * (cutAt - 0.5), up, z).sx;
-            gl.draw({ ...base, ...both, y: y + h + 8, x: s0.x, z: s0.z, w, cut: line, mirror: 0.6 });
+            // The platform gives back only the foot of the block: its edge is a hand's width in front of it.
+            const foot = 0.2, low = (b: Box): Box => [b[0], b[1] + b[3] * (1 - foot), b[2], b[3] * foot];
+            if (studio?.ready) gl.draw({ ...base, ...both, rawBox: low(raw), finBox: low(fin), h: h * foot, radius: 0, y: y + (h * (1 + foot)) / 2 + 5, x: s0.x, z: s0.z, w, cut: line, mirror: 0.85, plain: true });
+            else gl.draw({ ...base, ...both, y: y + h + 8, x: s0.x, z: s0.z, w, cut: line, mirror: 0.5 });
             if (cutAt > 0.002) gl.draw({ ...base, raw: c.raw.tex, fin: c.raw.tex, rawBox: raw, finBox: pairOf(items[j].afterVideoUrl) ? raw : r0, x: s0.x, z: s0.z, w, cut: 1e5, edge: 0.1 * shade });
             if (fw > 1) gl.draw({ ...base, ...both, finBox: [fin[0] + fin[2] * cutAt, fin[1], fin[2] * (1 - cutAt), fin[3]], x: s1.x, z: s1.z, w: fw, cut: -9, edge: 0.16 * shade });
             if (live) edge = line;
@@ -212,6 +219,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
       {items.map((c, k) => <i key={c.id} className="stop" style={{ "--i": k } as CSSProperties} aria-hidden="true" />)}
       <div className="pin">
         <canvas className="stage" aria-hidden="true" />
+        <i className="scrim" aria-hidden="true" />
         <h2 id="ba-title"><Flip text="Raw take, finished edit" /></h2>
         <ul className="picker">
           {items.map((c, k) => <li key={c.id}><button type="button" aria-pressed={k === i} onClick={() => go.current(k)}><span>{c.title}</span></button></li>)}

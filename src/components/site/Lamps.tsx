@@ -34,6 +34,15 @@ const SETS: Record<string, (v: View) => Set> = {
       dust: { x: W / 2, y: H * 0.5, w: W * 0.6, h: H * 0.55 },
     };
   },
+  /** Behind the claim and the numbers. */
+  team: ({ W, H, t, on, phone }) => ({
+    lights: [
+      ...[-0.44, 0.44].map((a, i): Light => ({ kind: "beam", x: W * (0.5 + a), y: -H * 0.08, w: H * 0.62, h: H * 1.5, turn: a * -0.95 + Math.sin(t * 0.33 + i * 2) * 0.16, color: i ? GREEN : WARM, power: AIR.beam * 0.9 * strike(on, i, 3) })),
+      { kind: "ring", x: W / 2, y: H * 0.9, w: W * (phone ? 1.5 : 0.92), h: H * 0.24, color: NEON, power: AIR.ring * 0.8 * strike(on, 2, 3) },
+      { kind: "pool", x: W / 2, y: H * 0.9, w: W * 1.3, h: H * 0.34, color: [0.1, 0.62, 0.36], power: AIR.pool * on },
+    ],
+    dust: { x: W / 2, y: H * 0.5, w: W * 0.7, h: H * 0.6, n: 140 },
+  }),
   /** On the shot that is made above the timeline. */
   shot: ({ W, H, t, on, phone }) => {
     const x = W * (phone ? 0.5 : 0.71), w = phone ? W * 0.8 : H * 0.55, sway = Math.sin(t * 0.36) * 0.07, floor = H * (phone ? 0.565 : 0.71);
@@ -62,13 +71,16 @@ const SETS: Record<string, (v: View) => Set> = {
   },
 };
 
+/** How much of the studio is seen behind each: little where there is text to read. */
+const HALL: Record<string, number> = { deck: 0.75, team: 0.5, shot: 0.6, finale: 0.42, stand: 0.4 };
+
 /** The light of a scene whose pictures are not on a canvas: lamps with mist in them, circles of light tube, dust. */
 export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The section it belongs to. */ at: string }) {
   const plate = useRef<HTMLCanvasElement>(null);
   useGSAP(() => {
     const mm = gsap.matchMedia();
     mm.add(MOTION_OK, () => {
-      const canvas = plate.current!, host = canvas.closest<HTMLElement>(at)!;
+      const canvas = plate.current!, hall = canvas.previousElementSibling as HTMLElement, host = canvas.closest<HTMLElement>(at)!;
       let gone = false, gl: Stage | null = null, live = false, t = 0, wait = 1, on = 0;
       const st = ScrollTrigger.create({ trigger: host, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) on = 0; }, onRefresh: () => { gl?.size(); wait = 1; } });
       const early = ScrollTrigger.create({ trigger: host, start: "top 220%", once: true, onEnter: () => whenIdle(() => { if (gone) return; gl = makeStage(canvas, () => { gl = null; }, true); gl?.size(); }) });
@@ -80,7 +92,8 @@ export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The sec
         if (wait < 0.03 || (limits.dim && t)) return; // mist moves at a film's pace
         t += wait;
         wait = 0;
-        const W = canvas.clientWidth, s = SETS[set]({ W, H, t, on, phone: isPhone() });
+        hall.style.opacity = (strike(on, 1, 2) * (HALL[set] ?? 0.6) * (isPhone() ? 0.7 : 1)).toFixed(3);
+        const W = canvas.clientWidth, s = SETS[set]({ W, H: set === "team" ? canvas.clientHeight : H, t, on, phone: isPhone() });
         gl.begin(performance.now(), ms);
         gl.light(s.lights);
         gl.dust({ ...s.dust, power: AIR.dust * clamp(on * 1.5), shift: -top / H * 0.25 });
@@ -89,5 +102,13 @@ export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The sec
       return () => { gone = true; gsap.ticker.remove(tick); st.kill(); early.kill(); gl?.dispose(); };
     });
   });
-  return <canvas ref={plate} className="stage" aria-hidden="true" />;
+  return (
+    <>
+      <picture className="hall">
+        <source media="(max-width: 860px)" srcSet="/set/hall-tall.webp" />
+        <img src="/set/hall-wide.webp" alt="" loading="lazy" decoding="async" />
+      </picture>
+      <canvas ref={plate} className="stage" aria-hidden="true" />
+    </>
+  );
 }
