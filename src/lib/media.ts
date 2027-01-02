@@ -57,3 +57,6 @@ export const whatsappUrl = (c: { phoneIntl: string; whatsappText: string }, text
 
 /** Built-in edits also come as one light file with the raw take on the left and the finished edit on the right. */
 export const pairOf = (after: string) => { const m = after.match(/^(\/videos\/[\w-]+)-after\.mp4$/); return m && `${m[1]}-pair`; };
+
+/** The name under which the timeline of a built-in edit is kept (public/cuts). */
+export const cutsOf = (after: string) => after.match(/^\/videos\/([\w-]+)-after\.mp4$/)?.[1] ?? null;

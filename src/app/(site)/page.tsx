@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Viewer } from "@/components/site/Compare";
-import { whatsappUrl } from "@/lib/media";
+import { hasSplit, whatsappUrl } from "@/lib/media";
 import CutTo from "@/components/site/CutTo";
 import Depth from "@/components/site/Depth";
 import EditMark from "@/components/site/EditMark";
@@ -13,6 +13,7 @@ import Nav from "@/components/site/Nav";
 import Process from "@/components/site/Process";
 import Reveals from "@/components/site/Reveals";
 import { About, Contact, Foot } from "@/components/site/Sections";
+import Screening from "@/components/site/Screening";
 import Services from "@/components/site/Services";
 import Remeasure from "@/components/site/Remeasure";
 import Team from "@/components/site/Team";
@@ -65,6 +66,7 @@ export default async function Page() {
         <Finale brand={s.brand} line={s.footer.tagline}><a className="btn btn-lit" data-magnet="" href={whatsappUrl(s.contact)} target="_blank" rel="noopener noreferrer">Start a project</a></Finale>
         <Foot s={s} />
       </main>
+      <Screening projects={ordered} raws={Object.fromEntries(comparisons.filter(hasSplit).map((c) => [c.afterVideoUrl, c.beforeVideoUrl]))} />
       <Remeasure />
       <Depth />
       <EditMark />

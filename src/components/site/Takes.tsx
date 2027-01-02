@@ -6,7 +6,7 @@ import { makeClip, type Clip } from "./clip";
 import Flip from "./Flip";
 import { AIR, makeStage, strike, tube, type Box, type Light, type Stage } from "./gl";
 import { backdrop, type Backdrop } from "./set";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
+import { asleep, clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 
 const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
 /** Seconds after a take arrives: it stands raw, the cut runs over it, the finished edit is held, then the line waits for a hand. */
@@ -175,7 +175,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           bars.forEach((b, j) => b.style.setProperty("--k", clamp(front + off - j + 1).toFixed(3)));
         };
         const tick = (_: number, ms: number) => {
-          if (!near || document.hidden) return;
+          if (!near || asleep()) return;
           const dt = Math.min(0.05, ms / 1000), s = (scrollY - st.start) / size.H, to = clamp((scrollY - st.start) / size.step, 0, n - 1);
           t += dt;
           at = Math.abs(to - at) > 1.6 ? to : damp(at, to, 10, dt);
@@ -243,7 +243,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           {items.map((c) => <div key={c.id} className="take-cap"><h3>{c.title}</h3><p>{c.description}</p></div>)}
         </div>
         <div className="monitor-foot">
-          {full >= 0 && <button type="button" className="btn btn-lit" onClick={() => reels.show(full)}>Play with sound</button>}
+          {full >= 0 && <button type="button" className="btn btn-lit" onClick={() => reels.show(full, root.current?.querySelector(".monitor")?.getBoundingClientRect())}>Play with sound</button>}
           {ig && <a className="btn" href={ig.permalink} target="_blank" rel="noopener noreferrer">Watch on Instagram</a>}
           <p aria-live="polite"><span className="sr">{item.title}, </span>{i + 1} of {n}</p>
         </div>

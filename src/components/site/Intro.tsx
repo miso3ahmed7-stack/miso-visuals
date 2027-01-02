@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { FRAMES } from "@/lib/defaults";
 import { makeStage, picture, type Stage, type Tex } from "./gl";
-import { clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
+import { asleep, clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
 import Rich from "./Rich";
 
 /** Screens in the air at once, how deep the space is, and how far away the eye is. */
@@ -43,7 +43,7 @@ export default function Intro({ text }: { text: string }) {
         const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; was = scrollY; } });
         let lit = -1;
         const tick = (_: number, ms: number) => {
-          if (!near || document.hidden) return;
+          if (!near || asleep()) return;
           const dt = Math.min(0.05, ms / 1000), dy = clamp((scrollY - was) / view.H, -0.3, 0.3);
           was = scrollY;
           p = damp(p, st.progress, 10, dt);

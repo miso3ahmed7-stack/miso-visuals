@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import { makeClip, sourceOf, type Clip } from "./clip";
 import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
 import { backdrop, type Backdrop } from "./set";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
-import Player, { playable } from "./Player";
+import { asleep, clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
+import { playable } from "./Player";
 
 /** Turn of the ring that brings card `i` to the front, measured the short way round. */
 const wrap = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
@@ -18,19 +18,10 @@ const wrap = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
  */
 export default function Work({ projects }: { projects: Project[] }) {
   const root = useRef<HTMLElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState<Project | null>(null);
   const total = projects.length;
-  const list = projects.filter(playable);
   const hit = useRef<HTMLButtonElement>(null);
-  const at = open ? list.indexOf(open) : -1;
   const titles = projects.map((p) => p.title).join("\n");
   useEffect(() => void (reels.titles = titles.split("\n")), [titles]);
-  useEffect(() => {
-    reels.open = open ? projects.indexOf(open) : -1;
-    reels.played = 0;
-    if (reels.open >= 0) mark(reels.open);
-  }, [open, projects]);
   /** Remember what has been watched, and fill its segment. */
   const mark = (i: number) => {
     reels.seen.add(i);
@@ -223,7 +214,7 @@ export default function Work({ projects }: { projects: Project[] }) {
         const turn = (_: number, ms: number) => {
           const dt = Math.min(0.05, ms / 1000), dy = scrollY - wasY;
           wasY = scrollY;
-          if (!near || document.hidden || "flat" in el.dataset) return;
+          if (!near || asleep() || "flat" in el.dataset) return;
           const s = into(), g = clamp((s - 0.55) / 0.65);
           title(s);
           ring.g = damp(ring.g, g, 9, dt);
@@ -351,11 +342,6 @@ export default function Work({ projects }: { projects: Project[] }) {
   );
 
   if (!total) return null;
-  const show = (p: Project) => {
-    setOpen(p);
-    dialog.current?.showModal();
-  };
-  reels.show = (i) => show(projects[i]);
   return (
     <section ref={root} id="work" data-scene="tunnel" className="work" aria-labelledby="work-title">
       <div className="pin">
@@ -364,13 +350,13 @@ export default function Work({ projects }: { projects: Project[] }) {
         </div>
         <canvas className="stage" aria-hidden="true" />
         <i className="scrim" aria-hidden="true" />
-        <button ref={hit} type="button" className="hit" data-say="Play" onClick={() => { const i = Math.round(reels.cur); if (reels.cur > -5) show(projects[((i % total) + total) % total]); }}>
+        <button ref={hit} type="button" className="hit" data-say="Play" onClick={(e) => { const i = Math.round(reels.cur); if (reels.cur > -5) reels.show(((i % total) + total) % total, e.currentTarget.getBoundingClientRect()); }}>
           <span className="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>Play with sound</span>
         </button>
         <ul className="flat">
-          {projects.map((p) => (
+          {projects.map((p, i) => (
             <li key={p.id}>
-              <button type="button" onClick={() => show(p)} disabled={!playable(p)} aria-label={`Play ${p.title}`}>
+              <button type="button" onClick={(e) => reels.show(i, e.currentTarget.getBoundingClientRect())} disabled={!playable(p)} aria-label={`Play ${p.title}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {(p.coverUrl || p.posterUrl) && <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" decoding="async" />}
               </button>
@@ -393,19 +379,6 @@ export default function Work({ projects }: { projects: Project[] }) {
           ))}
         </div>
       </div>
-      <dialog ref={dialog} className="screening" aria-label={open?.title ?? "Player"} onClose={() => setOpen(null)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-        {open && (
-          <div className="screening-in">
-            <div className="screening-bar">
-              <p aria-live="polite">{open.title} <span>{at + 1} of {list.length}</span></p>
-              {at > 0 && <button type="button" className="btn" onClick={() => setOpen(list[at - 1])}>Previous</button>}
-              {at < list.length - 1 && <button type="button" className="btn btn-lit screening-next" onClick={() => setOpen(list[at + 1])}>Next video</button>}
-              <button type="button" className="btn" onClick={() => dialog.current?.close()}>Close</button>
-            </div>
-            <div className="screen"><Player key={open.id} item={open} onProgress={(k) => void (reels.played = k)} onEnded={() => at < list.length - 1 && setOpen(list[at + 1])} /></div>
-          </div>
-        )}
-      </dialog>
     </section>
   );
 }

@@ -3,7 +3,7 @@ import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import { makeClip } from "./clip";
 import { AIR, limits, makeStage, picture, strike, type Box, type Light, type Tex } from "./gl";
-import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight } from "./motion";
+import { asleep, clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight } from "./motion";
 import { SEAT, type Seat } from "./sign";
 import Intro from "./Intro";
 
@@ -113,7 +113,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
           if (!("gl" in el.dataset)) { el.dataset.gl = ""; setTimeout(() => { if ("gl" in el.dataset) el.dataset.gl = "on"; }, 900); }
         };
         const tick = (_: number, ms: number) => {
-          if (!near || document.hidden) return;
+          if (!near || asleep()) return;
           const dt = Math.min(0.05, ms / 1000), q = st.progress;
           page.p = Math.abs(q - page.p) > 0.5 ? q : damp(page.p, q, 13, dt);
           const p = page.p;

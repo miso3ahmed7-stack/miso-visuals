@@ -66,11 +66,11 @@ export default function Guide() {
 
     const plan = (now: number): Stop | null => {
       if (reels.open >= 0 && !small) {
-        // Beside the open player
-        const m = box(".screen")!, title = reels.titles[reels.open + 1], ms = held(`open${reels.open}`, now);
-        const base = { x: Math.min(edge(), m.right + R * 0.85), y: on(m.bottom), side: "right" as const };
-        if (title && (reels.played > 0.86 || (ms > 7000 && ms < 13000))) return { ...base, key: `open${reels.open}n`, pose: "point", dir: [0.5, 0.85], look: [0.5, -0.9], say: `Next: ${title}` };
-        return ms < 3800 ? { ...base, key: `open${reels.open}`, pose: "point", dir: [-1, 0.25], look: [-0.9, -0.3] } : { ...base, key: `open${reels.open}v`, pose: "vibe", look: [-0.7, -0.2] };
+        // On the timeline of the open film: it pushes the playhead through the edit, if there is a floor's height of room above it.
+        const line = box(".sc-strip"), head = box(".sc-head"), words = box(".sc-words"), k = 0.74, title = reels.titles[reels.open + 1];
+        if (!line?.width || !head || !words || line.top - words.bottom < R * 1.5 * k) return null;
+        const late = title && reels.played > 0.84, floor = { x: head.left + 1 - arm(k), y: on(line.top + 4, k), s: k, ride: true, leap: true, side: "right" as const, look: [0.9, 0.1] as [number, number], pose: "push" as const, yaw: 1.35, pace: reels.pace };
+        return late ? { ...floor, key: `edit${reels.open}n`, say: `Next: ${title}` } : { ...floor, key: "edit", say: "The real timeline of this film. Drag it." };
       }
       let at = ".hero";
       for (let i = 0; i < blocks.length && tops[i] - scrollY <= H * 0.55; i++) at = blocks[i][0];

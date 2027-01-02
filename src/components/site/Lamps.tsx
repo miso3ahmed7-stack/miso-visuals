@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 import { AIR, limits, strike, type Light } from "./gl";
-import { clamp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { asleep, clamp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
 import { shared } from "./surface";
 
 const WARM: Light["color"] = [1, 0.8, 0.54], GREEN: Light["color"] = [0.4, 1, 0.72], NEON: Light["color"] = [0.25, 1, 0.58];
@@ -87,7 +87,7 @@ export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The sec
       const st = ScrollTrigger.create({ trigger: host, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (!live) on = 0; }, onRefresh: () => measure() });
       const early = ScrollTrigger.create({ trigger: host, start: "top 220%", once: true, onEnter: () => whenIdle(() => { if (!gone) ready = !!shared(); }) });
       const tick = (_: number, ms: number) => {
-        if (!live || !ready || document.hidden) return;
+        if (!live || !ready || asleep()) return;
         wait += Math.min(0.05, ms / 1000);
         const H = viewHeight(), top = host.getBoundingClientRect().top;
         if (top < H * 0.45) on = Math.min(1, on + (Math.min(0.05, ms / 1000)) * 0.75);

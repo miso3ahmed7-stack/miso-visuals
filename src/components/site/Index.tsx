@@ -4,7 +4,7 @@ import type { Project } from "@/lib/types";
 import { sourceOf, spare } from "./clip";
 import Flip from "./Flip";
 import { AIR, picture, strike, type Tex } from "./gl";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reducedMotion, reels, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
+import { asleep, clamp, damp, gsap, isPhone, MOTION_OK, reducedMotion, reels, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 import { playable } from "./Player";
 import { shared } from "./surface";
 
@@ -107,7 +107,7 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
         };
         const build = () => { if (asked || gone) return; asked = true; measure(); stock(); };
         const tick = (_: number, ms: number) => {
-          if (!live || !asked || document.hidden) return;
+          if (!live || !asked || asleep()) return;
           stock();
           if (!ready || !tex) return;
           const d = shared();
@@ -215,7 +215,7 @@ export default function Index({ projects, instagramUrl }: { projects: Project[];
           <ul>
             {projects.map((p, i) => (
               <li key={p.id} style={{ "--i": i } as CSSProperties}>
-                <button type="button" data-say={playable(p) ? "Play" : undefined} disabled={!playable(p)} onClick={() => reels.show(i)}>
+                <button type="button" data-say={playable(p) ? "Play" : undefined} disabled={!playable(p)} onClick={(e) => reels.show(i, e.currentTarget.getBoundingClientRect())}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {(p.coverUrl || p.posterUrl) && <img src={p.coverUrl || p.posterUrl} alt="" loading="lazy" />}
                   <b>{p.title}</b>

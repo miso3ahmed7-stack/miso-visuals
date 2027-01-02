@@ -82,8 +82,16 @@ export const reels = {
   rect: (() => null) as (i: number) => { left: number; width: number; bottom: number } | null,
   /** Bring a video to the front of the ring / open it in the player. */
   go: (() => {}) as (i: number) => void,
-  show: (() => {}) as (i: number) => void,
+  /** `from`: where on the screen the press was, so the film can grow out of it. */
+  show: (() => {}) as (i: number, from?: { left: number; top: number; width: number; height: number }) => void,
+  /** Pixels a second at which the playhead of the open film passes its timeline. */
+  pace: 0,
+  /** The player stands in front of everything: no scene behind it has to be drawn. */
+  covered: false,
 };
+
+/** Nobody can see the page: another tab, or a film in front of it. */
+export const asleep = () => document.hidden || reels.covered;
 
 export function scrollTo(target: string | number) {
   window.scrollTo({ top: typeof target === "number" ? target : (document.querySelector(target)?.getBoundingClientRect().top ?? 0) + scrollY, behavior: reducedMotion() ? "auto" : "smooth" });
