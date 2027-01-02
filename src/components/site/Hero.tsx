@@ -2,20 +2,19 @@
 import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import { makeClip } from "./clip";
-import { AIR, limits, makeStage, picture, strike, type Box, type Tex } from "./gl";
-import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight } from "./motion";
+import { AIR, limits, makeStage, picture, strike, type Box, type Light, type Tex } from "./gl";
+import { clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight } from "./motion";
+import { SEAT, type Seat } from "./sign";
 import Intro from "./Intro";
 
-const UPRIGHT = "(max-width: 860px) and (orientation: portrait)";
-/** How far the camera stands from the big screen and from the timeline in front of it, in the units of blender/room.py. */
-const FAR = 18.4, NEAR = 12.9;
-/** Where the big screen is in the picture: printed by blender/room.py, repeated in site.css for the first paint. */
-const SCREEN = { tall: [0.2444, 0.22012, 0.51121, 0.45441], wide: [0.39046, 0.1012, 0.21909, 0.69243] };
+const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
+/** Seconds: the great screen comes on, the playhead drops, the finished side is struck from the middle outwards, all of it is up. */
+const CUE = { screen: 0.25, line: 0.75, side: 1.15, up: 2.7 };
 
 /**
- * The cutting room, filmed twice: once as it comes in and once as it goes out. The playhead divides the two, and a hand
- * can drag it. Scrolling walks the camera up to the big screen, then runs the playhead across it. The first paint is
- * plain pictures; as soon as the stage is ready everything is drawn on one canvas instead.
+ * The editor's seat: a grading desk, a stage, one great screen. It is photographed in Blender once for each source of light
+ * (blender/desk.py) and lit here. Left of the playhead is the room as it came out of the camera, right of it the finished
+ * one; a hand can drag it. Scrolling flies over the desk into the screen, then runs the playhead across it.
  */
 export default function Hero({ s }: { s: SiteSettings }) {
   const root = useRef<HTMLElement>(null);
@@ -28,84 +27,122 @@ export default function Hero({ s }: { s: SiteSettings }) {
         const el = root.current!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = plate.current!;
         const line = el.querySelector<HTMLElement>(".playline")!, copy = el.querySelector<HTMLElement>(".hero-copy")!, words = [...el.querySelectorAll<HTMLElement>(".word")];
         const range = el.querySelector<HTMLInputElement>(".hero-range")!;
-        let gl = makeStage(canvas, () => { gl = null; delete el.dataset.gl; });
-        const box = { W: 1, H: 1, x: 0, y: 0, w: 1, h: 1, sx: 0, sy: 0, sw: 1, sh: 1, zoom: 2, cap: 0, to: 0 };
+        let gl = makeStage(canvas, () => { gl = null; delete el.dataset.gl; el.dataset.still = ""; cutline.up = true; });
+        if (!gl) { el.dataset.still = ""; cutline.up = true; }
+        const tall = innerWidth / innerHeight < 0.8, seat: Seat = SEAT[tall ? "tall" : "wide"], big = !tall && innerWidth * devicePixelRatio > 2200;
+        const size = { W: 1, H: 1, w: 1, h: 1, top: 0, k: 1, zoom: 2, cap: 0, to: 0, stand: 0 };
         /** Where the playhead is, where a hand has put it, and how far the page has gone. */
-        const head = { x: 50, hand: 50, held: false }, page = { p: 0 };
-        let dirty = true, near = true, ready = 0, shown = -1, lit = 0, mist = 0;
+        const head = { x: 50, hand: 50, held: false }, page = { p: 0 }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+        let dirty = true, near = true, ready = 0, shown = -1, air = 0, T = gl ? 0 : 9, t = 0;
+        const great = seat.screens[seat.screens.length >> 1];
         const measure = () => {
-          const W = pin.clientWidth, H = viewHeight(), tall = matchMedia(UPRIGHT).matches;
-          const w = tall ? Math.max(W, H / 2) : Math.max(W, (H * 16) / 9), h = tall ? w * 2 : (w * 9) / 16, type = Math.min(W * 0.104, H * 0.056);
-          const y = tall ? Math.max((H - h) / 2, 112 + type * 1.9 - h * 0.22) : (H - h) / 2, x = (W - w) / 2, [a, b, c, d] = tall ? SCREEN.tall : SCREEN.wide;
-          Object.assign(box, { W, H, x, y, w, h, sx: x + (a + c / 2) * w, sy: y + (b + d / 2) * h, sw: c * w, sh: d * h, cap: Math.max(0, y + b * h - 30) });
-          // Upright, the video grows to the width of the phone and stays whole. On a wide view it stands full height.
-          box.zoom = tall ? W / box.sw : (H / box.sh) * 1.02;
-          box.to = tall ? H * 0.47 : H / 2;
+          const W = pin.clientWidth, H = viewHeight(), full = pin.clientHeight, w = Math.max(W * 1.035, (full * seat.W) / seat.H), h = (w * seat.H) / seat.W, k = w / seat.W;
+          const edge = seat.eye - (great[2] + great[4] / 2 - seat.zc) / seat.H; // the top of the great screen
+          // On a phone the browser's bars leave little height. The picture moves up, as far as the headline allows, so that the
+          // timeline on the desk still shows above the buttons; the guide stands on the desk, never on words or buttons.
+          const box = pin.getBoundingClientRect().top, text = [".hero-sub", ".hero-cta"].map((q) => copy.querySelector<HTMLElement>(q)!).find((n) => n.offsetParent)!;
+          const under = text.getBoundingClientRect().top - box, said = copy.querySelector("h1")!.getBoundingClientRect().bottom - box;
+          const top = tall ? clamp(Math.max(Math.min(said + 34, under - (seat.show - edge) * h), said + 7) - edge * h, full - h, -H * 0.006) : clamp(H * 0.5 - h * 0.5, full - h, -H * 0.006), sh = great[4] * k;
+          const head_ = top + edge * h;
+          Object.assign(size, { W, H, w, h, top, k, cap: Math.max(0, tall ? Math.max(head_ - 25, said + 3) : head_ - 30), zoom: tall ? (W * 1.002) / (sh * 0.5625) : (H * 1.02) / sh, to: tall ? H * 0.47 : H / 2 });
+          size.stand = Math.min(top + seat.stand * h, W <= 860 ? under - 4 : 1e5);
+          cutline.floor = size.stand;
           gl?.size();
           dirty = true;
         };
 
-        /* The pictures of the room, and the reel on its screen. */
-        const tall = matchMedia(UPRIGHT).matches, big = !tall && innerWidth * devicePixelRatio > 2200;
-        const layers: Tex[] = [];
+        const layers: Record<string, Tex> = {}, PARTS = 7;
         const clip = gl && makeClip(gl, pin, { film: "/videos/chest-pair.mp4", still: "/videos/chest-pair.webp", pair: true }, () => { ready++; dirty = true; });
-        if (gl) ["raw-bg", "fin-bg", "raw-fg", "fin-fg"].forEach((n, i) => {
-          layers[i] = gl!.tex();
-          picture(`/hero/${tall ? "tall" : "wide"}-${n}${big ? "-2x" : ""}.webp`).then((b) => { if (gl?.alive) gl.fill(layers[i], b, b.width, b.height); b.close(); ready++; dirty = true; }).catch(() => {});
-        });
+        const load = (name: string, src: string, put: (x: Tex, b: ImageBitmap) => void) => { const x = (layers[name] = gl!.tex()); picture(src).then((b) => { if (gl?.alive) put(x, b); b.close(); ready++; dirty = true; }).catch(() => {}); };
+        if (gl) {
+          const way = tall ? "tall" : "wide", color = (x: Tex, b: ImageBitmap) => gl!.fill(x, b, b.width, b.height), mono = (x: Tex, b: ImageBitmap) => gl!.mono(x, b);
+          load("bg", `/hero/${way}-bg.webp`, color);
+          load("bg-wall", `/hero/${way}-bg-wall.webp`, mono);
+          load("fg", `/hero/${way}-fg.webp`, color);
+          load("fg-wall", `/hero/${way}-fg-wall.webp`, mono);
+          load("fg-desk", `/hero/${way}-fg-desk.webp`, color);
+          load("reels", `/hero/reels${tall ? "-tall" : big ? "-2x" : ""}.webp`, color);
+        }
 
-        const FULL: Box = [0, 0, 1, 1];
-        /** The band of the front picture that has anything in it: the rest would be drawn for nothing. */
-        const DESK: Box = tall ? [0, 0.63, 1, 0.175] : [0, 0.73, 1, 0.26];
-        const paint = (now: number, ms: number, e: number, cut: number) => {
-          if (!gl || !clip || ready < 5) return;
-          const walked = FAR * (1 - 1 / box.zoom) * e, z = FAR / (FAR - walked), close = NEAR - walked, bz = close > 1.4 ? NEAR / close : 0;
-          const cy = box.sy + (box.to - box.sy) * e;
-          /** A picture of the room, grown around the middle of the big screen. */
-          const put = (k: number) => ({ x: box.sx + (box.x + box.w / 2 - box.sx) * k, y: cy + (box.y + box.h / 2 - box.sy) * k, w: box.w * k, h: box.h * k });
-          const S = box.sh * z, top = cy - S * 0.62, foot = cy + S * 0.5, on = lit * (1 - e * 0.5), [a, b] = clip.boxes(box.sw / box.sh), one = { tex: clip.tex, box: b, x: box.sx };
-          // The grade and the light belong to the finished side of the room. The videos keep their own colours.
-          gl.begin(now, ms, cut > box.W - 2 ? undefined : {
-            lights: [
-              { kind: "halo", x: box.sx, y: cy, w: box.sw * z, h: S, color: [0.78, 0.9, 1], power: AIR.halo * 0.4 * on },
-              ...([[-0.5, 0.1, [1, 0.8, 0.52]], [0.5, -0.07, [1, 0.8, 0.52]], [1.5, 0.12, [0.45, 1, 0.78]], [2.6, -0.1, [1, 0.82, 0.56]]] as [number, number, [number, number, number]][]).map(([a, turn, color], i) => ({ kind: "beam" as const, x: box.sx + a * box.sw * 1.42 * z, y: top, w: box.sw * z * 1.25, h: S * 1.4, turn: turn + Math.sin(now / 2600 + i * 2) * 0.035, color, power: AIR.beam * strike(lit, i) * (1 - e * 0.5) })),
-              { kind: "pool", x: box.sx + box.sw * 0.5 * z, y: foot + S * 0.1, w: box.sw * z * 2.6, h: S * 0.2, color: [1, 0.76, 0.46], power: AIR.pool * on },
-            ],
-            spill: [
-              { ...one, y: cy, w: box.sw * z, h: S, power: AIR.spill * on, grow: 1.1 },
-              { ...one, y: foot + S * 0.12, w: box.sw * z * 1.2, h: S * 0.05, power: AIR.spill * 0.7 * on, grow: 0.8 },
-            ],
+        const lights = new Float32Array(12), spots = new Float32Array(Array.from({ length: 12 }, (_, i) => [(i + 0.5) / 12, 0.8, 0.1, 9]).flat()), dark = new Float32Array(12);
+        const paint = (now: number, ms: number, e: number, at: number) => {
+          if (!gl || !clip || ready < PARTS) return;
+          const { W, H, w, h, top, k } = size, far = seat.D, P = far * k;
+          // It opens with the camera leaning in, and settles back into the seat: the desk comes up into the frame.
+          const arrive = Math.exp(-T * 1.55) * (1 - e), walk = far * (1 - 1 / (1 + (size.zoom - 1) * e)) + arrive * 0.95, s0 = far / (far - walk);
+          const mid = ((great[2] - seat.zc) * k), rest = top + seat.eye * h, sx = (mouse.x * 0.013 * (1 - e * 0.6) - arrive * 0.05) * W, sy = mouse.y * H * 0.006, eyeX = W / 2 + sx * 0.5, eyeY = rest + sy * 0.5 + (size.to - (rest - mid * s0)) * e;
+          // The whole room is raw until the playhead has come down; then its finished side is struck.
+          const cut = T < CUE.side ? W + 9 : at;
+          // What is up by now
+          const on = strike(clamp((T - CUE.screen) / 0.55), 0, 0), glow = 0.42 + 0.58 * on, studio = strike(clamp((T - CUE.side - 0.1) / 1.1), 1, 2), flash = T > CUE.side ? Math.exp(-(T - CUE.side) * 3) : 0, seen = 1 - e * 0.35;
+          lights.forEach((_, i) => { lights[i] = strike(clamp((T - CUE.side - Math.abs(i - 5.5) * 0.085) / 0.6), 0, 0); });
+          const a = clip.boxes(9 / 16);
+          const beams: Light[] = tall ? [[-0.52, 0.2], [0.52, -0.2]].map(([u, turn], i) => ({ kind: "beam", x: W / 2 + u * W, y: top, w: H * 0.3, h: H * 0.75, turn: turn + Math.sin(t * 0.4 + i * 2) * 0.12, color: i ? [1, 0.8, 0.54] : [0.4, 1, 0.72], power: AIR.beam * 0.6 * studio * seen }))
+            : [[-0.34, 0.26], [0.2, -0.16], [0.44, -0.3]].map(([u, turn], i) => ({ kind: "beam", x: W / 2 + u * W, y: -H * 0.1, w: H * 0.4, h: H * 1.05, turn: turn + Math.sin(t * 0.4 + i * 2) * 0.13, color: i % 2 ? [1, 0.8, 0.54] : [0.4, 1, 0.72], power: AIR.beam * 0.6 * studio * seen }));
+          gl.begin(now, ms, cut > W - 2 ? undefined : {
+            lights: [...beams, { kind: "halo", x: eyeX, y: eyeY - mid * s0, w: great[4] * 0.5625 * k * s0, h: great[4] * k * s0, color: [0.5, 1, 0.78], power: AIR.halo * (0.3 * studio + flash) * seen }],
+            spill: [{ tex: clip.tex, box: a[1], x: -9999, y: -9999, w: 1, h: 1, power: 0.011 }], // only to gather its colours, which fall on the metal of the desk
           });
-          gl.draw({ ...put(z), raw: layers[0], fin: layers[1], rawBox: FULL, finBox: FULL, cut, grade: lit });
+          // The films at the sides, the set over them with their panes left open, then the great screen: no light or mist ever lies on that picture.
+          const film = (i: number) => {
+            const [px, py, pz, turn, tallness] = seat.screens[i], m = i - (seat.screens.length >> 1), z = (far - py) * k + walk * k;
+            if (z > P * 0.93) return;
+            const c = P / (P - z), cx = eyeX + px * k * c, half = (tallness * 0.5625 * k * c) / 2;
+            if (cx + half < 0 || cx - half > W) return;
+            if (tall && Math.abs(m) > 1) return;
+            // Where its raw take and its finished edit are in the sheet.
+            const side = tall ? 2 : 4, n = tall ? (m < 0 ? 0 : 1) : m < 0 ? m + 3 : m + 2, cell = (j: number): Box => [(j % side) / side + 0.0008, Math.floor(j / side) / side + 0.0008, 1 / side - 0.0016, 1 / side - 0.0016], up = strike(clamp((T - CUE.side - Math.abs(m) * 0.16) / 0.55), 0, 0);
+            gl!.draw({
+              x: eyeX + px * k, y: eyeY - (pz - seat.zc) * k, z, ry: -turn, w: tallness * 0.5625 * k * (m ? 1.012 : 1), h: tallness * k * (m ? 1.006 : 1), lens: P, eye: [eyeX, eyeY],
+              raw: m ? layers.reels : clip.tex, fin: m ? layers.reels : clip.tex, rawBox: m ? cell(n) : a[0], finBox: m ? cell(n + side * 2 - (tall ? 2 : 0)) : a[1], cut, shade: m ? (T < CUE.side ? 0.28 : 0.92 * Math.max(up, cut > cx ? 0.3 : 0)) : 0.3 + 0.7 * on,
+            });
+          };
+          const middle = seat.screens.length >> 1;
+          seat.screens.forEach((_, i) => { if (i !== middle) film(i); });
+          const lay = (name: "bg" | "fg", s: number, mx: number, alpha: number) => gl!.lit({
+            studio: layers[name], wall: layers[`${name}-wall`], sign: layers[name === "fg" ? "fg-desk" : "bg-wall"], letters: name === "fg", colour: name === "fg", crop: name === "fg" ? seat.crop : [0, 0, 1, 1],
+            x: W / 2 + sx * mx, y: eyeY + sy * (mx - 0.5) + (0.5 - seat.eye) * h * s, w: w * s, h: h * s, cut, level: [studio * seen, (name === "fg" ? 1.3 : 0.3) * on], raw: [(name === "fg" ? 0.62 : 0.6) * glow, (name === "fg" ? 1 : 0.2) * on, 0.3 * on], alpha, spots, on: name === "fg" ? lights : dark, green: -1, floor: 1,
+          });
+          lay("bg", s0, 0.5, 1);
           gl.pour(cut);
-          gl.draw({ x: box.sx, y: cy, w: box.sw * z, h: box.sh * z, raw: clip.tex, fin: clip.tex, rawBox: a, finBox: b, cut });
-          const n_ = put(bz), near_ = { ...n_, y: n_.y + (DESK[1] + DESK[3] / 2 - 0.5) * n_.h, h: n_.h * DESK[3] };
-          if (bz) gl.draw({ ...near_, raw: layers[2], fin: layers[3], rawBox: DESK, finBox: DESK, cut, grade: lit, alpha: clamp((close - 1.8) / 2.6) });
-          gl.dust({ x: box.sx + box.sw * 0.4 * z, y: cy, w: box.W * 0.7, h: box.H * 0.5, power: AIR.dust * lit, shift: page.p * 1.6, cut });
-          if (!("gl" in el.dataset)) el.dataset.gl = "";
+          film(middle);
+          const reach = seat.desk + 0.45, left = reach - walk;
+          if (left > 0.3) lay("fg", (reach / left) * 1.035, 1.9, clamp((left - 0.3) / 0.7));
+          gl.light([{ kind: "streak", x: cut, y: eyeY - mid * s0, w: W * 1.6, h: H * 0.3, color: [0.25, 1, 0.58], power: 1.1 * flash * (1 - e) }]);
+          gl.dust({ x: W / 2, y: H * 0.45, w: W * 0.7, h: H * 0.5, power: AIR.dust * studio, shift: page.p * 1.6, cut });
+          if (!("gl" in el.dataset)) { el.dataset.gl = ""; setTimeout(() => { if ("gl" in el.dataset) el.dataset.gl = "on"; }, 900); }
         };
         const tick = (_: number, ms: number) => {
           if (!near || document.hidden) return;
           const dt = Math.min(0.05, ms / 1000), q = st.progress;
           page.p = Math.abs(q - page.p) > 0.5 ? q : damp(page.p, q, 13, dt);
           const p = page.p;
+          // The lights come up once, when everything has arrived; whoever lands further down finds them on.
+          if (ready >= PARTS && "gl" in el.dataset) T += p > 0.06 ? 1 : Math.min(0.25, ms / 1000);
+          t += dt;
+          if (T > CUE.up && !hinted) { hinted = true; if (p < 0.03 && !touched) hint.play(); }
+          // A mouse, or the way the phone is held; where the phone does not say, a slow drift.
+          const ax = mouse.tx + (tilt.live ? tilt.x : touch ? Math.sin(t * 0.55) * 0.6 : 0), ay = mouse.ty + (tilt.live ? tilt.y : touch ? Math.sin(t * 0.38 + 1) * 0.4 : 0);
+          mouse.x = damp(mouse.x, ax, 3, dt);
+          mouse.y = damp(mouse.y, ay, 3, dt);
+          if (T > CUE.side && !("up" in el.dataset)) el.dataset.up = "";
           // With a hand on it or at rest it stays where it was put; scrolling takes over from there.
           const to = p < 0.05 ? head.hand : p < 0.4 ? head.hand + (100 - head.hand) * ((p - 0.05) / 0.35) ** 1.6 : p < 0.47 ? 100 : 100 - 100 * clamp((p - 0.47) / 0.45);
           head.x = damp(head.x, to, head.held ? 40 : 15, dt);
-          const film = clip?.update() ?? false, id = Math.round(p * 1e5) * 1e4 + Math.round(head.x * 60);
-          // Mist and grain move even when nothing else does, at a film's pace.
-          if (ready >= 5 && lit < 1) { lit = Math.min(1, lit + dt * 0.62); dirty = true; }
-          mist += dt;
-          const air = mist > 0.032 && !limits.weak && !limits.dim && p < 0.99;
-          if (!film && !dirty && !air && id === shown) return;
-          mist = 0;
+          const film = clip?.update() ?? false, drop = T > 0 ? ease((T - CUE.line) / 0.5) : 0, id = Math.round(p * 1e5) * 1e4 + Math.round(head.x * 60) + drop;
+          // Mist moves even when nothing else does, at a film's pace.
+          air += dt;
+          const moving = T < CUE.up + 0.6 || ((tilt.live || !touch) && Math.abs(mouse.x - ax) + Math.abs(mouse.y - ay) > 0.02);
+          if (!film && !dirty && !moving && !(air > 0.032 && !limits.weak && !limits.dim && p < 0.99) && id === shown) return;
+          air = 0;
           const still = id === shown && !dirty;
           shown = id;
           dirty = false;
-          const k = clamp(p / 0.42), e = k * k * (3 - 2 * k), cut = (head.x / 100) * box.W;
+          const e = ease(p / 0.42), cut = (head.x / 100) * size.W;
           paint(performance.now(), ms, e, cut);
           if (still) return;
-          line.style.transform = `translate3d(${cut.toFixed(1)}px,${(box.cap * (1 - e)).toFixed(1)}px,0)`;
+          line.style.transform = `translate3d(${cut.toFixed(1)}px,${(size.cap * (1 - e) - (1 - drop) * size.H * 1.1).toFixed(1)}px,0)`;
+          if (!gl) el.style.setProperty("--x", head.x.toFixed(2)); // the stills are divided instead
           const c = clamp(1 - p * 12);
           copy.style.opacity = c.toFixed(3);
           copy.style.visibility = c > 0 ? "visible" : "hidden";
@@ -114,7 +151,11 @@ export default function Hero({ s }: { s: SiteSettings }) {
           words[1].style.opacity = (w * clamp((86 - head.x) / 16)).toFixed(3);
           cutline.x = head.x;
           cutline.walk = e;
+          cutline.up = T > CUE.up;
+          cutline.floor = size.stand * (1 - e) + (size.H - 12) * e;
         };
+        let hinted = false, touched = false;
+        const touch = matchMedia("(pointer: coarse)").matches;
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: measure });
         const see = ScrollTrigger.create({ trigger: el, start: "top bottom", end: "bottom top", onToggle: (x) => { near = x.isActive; dirty = true; if (near) clip?.play(); else clip?.pause(); } });
         const redo = () => { dirty = true; };
@@ -139,14 +180,16 @@ export default function Hero({ s }: { s: SiteSettings }) {
             grab.on = head.held = true;
             try { pin.setPointerCapture(e.pointerId); } catch {}
           }
-          place(grab.from + (dx / box.W) * 100);
+          place(grab.from + (dx / size.W) * 100);
         };
         const up = (e: PointerEvent) => { if (e.pointerId === grab.id) { grab.id = -1; head.held = false; } };
         const slide = () => place(+range.value);
         // Once, shortly after arrival, the playhead swings to show that it moves.
-        const hint = gsap.timeline({ delay: 1.8 }).to(head, { hand: 66, duration: 0.8, ease: "power2.inOut" }).to(head, { hand: 40, duration: 1.1, ease: "power2.inOut" }).to(head, { hand: 50, duration: 0.8, ease: "power2.inOut" });
-        const stop = () => hint.kill();
+        const hint = gsap.timeline({ paused: true }).to(head, { hand: 66, duration: 0.8, ease: "power2.inOut" }).to(head, { hand: 40, duration: 1.1, ease: "power2.inOut" }).to(head, { hand: 50, duration: 0.8, ease: "power2.inOut" });
+        const stop = () => { touched = true; hint.kill(); };
         pin.addEventListener("pointerdown", stop, { once: true });
+        const watch = (e: PointerEvent) => { if (e.pointerType === "mouse") { mouse.tx = (e.clientX / innerWidth) * 2 - 1; mouse.ty = (e.clientY / innerHeight) * 2 - 1; } };
+        pin.addEventListener("pointermove", watch, { passive: true });
         pin.addEventListener("pointerdown", down);
         pin.addEventListener("pointermove", move);
         pin.addEventListener("pointerup", up);
@@ -161,6 +204,9 @@ export default function Hero({ s }: { s: SiteSettings }) {
           st.kill();
           see.kill();
           cutline.x = 50;
+          cutline.floor = 0;
+          cutline.up = false;
+          pin.removeEventListener("pointermove", watch);
           pin.removeEventListener("pointerdown", stop);
           pin.removeEventListener("pointerdown", down);
           pin.removeEventListener("pointermove", move);
@@ -170,6 +216,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
           clip?.dispose();
           gl?.dispose();
           delete el.dataset.gl;
+          delete el.dataset.up;
           [line, copy, ...words].forEach((n) => n.removeAttribute("style"));
         };
       });
@@ -177,10 +224,11 @@ export default function Hero({ s }: { s: SiteSettings }) {
     { scope: root },
   );
 
-  const still = (v: "raw" | "fin", layer: "bg" | "fg") => (
+  // The room before its lights come up: the first thing painted, and all there is without a canvas.
+  const still = (v: "raw" | "fin") => (
     <picture>
-      <source media={UPRIGHT} srcSet={`/hero/tall-${v}-${layer}.webp`} />
-      <img src={`/hero/wide-${v}-${layer}.webp`} alt="" decoding="async" fetchPriority={layer === "bg" ? "high" : undefined} />
+      <source media="(max-aspect-ratio: 4/5)" srcSet={`/hero/tall-${v}.webp`} />
+      <img src={`/hero/wide-${v}.webp`} alt="" decoding="async" fetchPriority={v === "raw" ? "high" : undefined} loading={v === "raw" ? undefined : "lazy"} />
     </picture>
   );
   return (
@@ -188,7 +236,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
       <section ref={root} id="top" data-scene="hero" className="hero" style={{ "--x": 50 } as CSSProperties}>
         <div className="pin">
           <div className="first" aria-hidden="true">
-            {(["raw", "fin"] as const).map((v) => <div key={v} className={`take take-${v}`}><div className="set">{still(v, "bg")}{still(v, "fg")}</div></div>)}
+            {(["raw", "fin"] as const).map((v) => <div key={v} className={`take take-${v}`}><div className="set">{still(v)}</div></div>)}
           </div>
           <canvas ref={plate} className="stage" aria-hidden="true" />
           <p className="word word-raw" aria-hidden="true">Raw</p>

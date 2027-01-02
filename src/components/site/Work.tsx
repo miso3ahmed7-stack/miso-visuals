@@ -5,7 +5,7 @@ import type { Project } from "@/lib/types";
 import { makeClip, type Clip, type ClipSource } from "./clip";
 import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
 import { backdrop, type Backdrop } from "./set";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 import Player, { playable } from "./Player";
 
 /** Turn of the ring that brings card `i` to the front, measured the short way round. */
@@ -238,8 +238,8 @@ export default function Work({ projects }: { projects: Project[] }) {
           ring.wall = damp(ring.wall, clamp((s + 0.95) / 0.8), 7, dt);
           ring.hit = Math.max(0, ring.hit - dt * 1.7);
           // The eye drifts, and follows a mouse, so what is near slides over what is far.
-          size.ex = damp(size.ex, size.x + (look.x + Math.sin(performance.now() / 2100) * 0.25) * size.W * 0.05, 3.5, dt);
-          size.ey = damp(size.ey, size.y + (look.y + Math.sin(performance.now() / 2900) * 0.2) * size.H * 0.035, 3.5, dt);
+          size.ex = damp(size.ex, size.x + (look.x + tilt.x + Math.sin(performance.now() / 2100) * 0.25) * size.W * 0.05, 3.5, dt);
+          size.ey = damp(size.ey, size.y + (look.y + tilt.y + Math.sin(performance.now() / 2900) * 0.2) * size.H * 0.035, 3.5, dt);
           ring.live = ring.g > 0.55 && !!gl;
           const was = ring.cur;
           if (ring.live && !ring.held) {

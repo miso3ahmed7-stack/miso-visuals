@@ -78,13 +78,14 @@ export default function Guide() {
       const size = small ? 0.8 : 0.9, dock = { x: small ? W - R * 0.5 : edge(), y: on(H - 8, size), s: size };
       switch (at) {
         case ".hero": {
+          if (!cutline.up && cutline.walk < 0.05) return null; // the room has its entrance first
           // Behind the playhead, pushing it whichever way it goes: a hand drags it, or the page runs it across.
           const to = cut.way, k = small ? 1.04 : 0.95, x = (cutline.x / 100) * W, want = x + to * arm(k), at = clamp(want, R * 0.5, W - R * 0.5), on_ = Math.abs(want - at) < R * 0.14;
-          const floor = small ? H * (0.8465 + 0.13 * cutline.walk) : H - 12;
+          const floor = cutline.floor || H - 12;
           return {
             x: at, y: on(floor, k), s: k, key: `cut${to}`, ride: true, leap: true, side: to > 0 ? "right" : "left", look: [-to * 0.9, on_ ? 0 : -0.2], pace: Math.min(1400, Math.abs(cut.v)),
             ...(on_ ? { pose: "push" as const, yaw: -to * 1.35 } : { pose: "point" as const, dir: [-to, 0.2] as [number, number] }),
-            say: to > 0 && cutline.walk < 0.05 ? "Drag the line. Raw on the left, finished on the right." : undefined,
+            say: to > 0 && cutline.up && cutline.walk < 0.05 ? "Drag the line. Raw on the left, finished on the right." : undefined,
           };
         }
         case ".worlds": return { ...dock, y: Math.min(dock.y, on(box(".world-tabs")!.top - (small ? 2 : -6), size)), key: "worlds", pose: "point", dir: [-1, 0.22], look: [-0.8, -0.3] };

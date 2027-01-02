@@ -5,7 +5,7 @@ They expect `f.ttf` (Instrument Sans) and stills or frame sequences of the edits
 
 `FILM=tall` renders the upright cut for phones, `FILM=hd` the wide one.
 
-The opening: `python room.py tall fin bg` and so on render the cutting room twice, as it comes in (`raw`) and as it goes out (`fin`), with the timeline (`fg`) apart from the room (`bg`); `post_room.py` writes `public/hero`. The page lays the live videos exactly over the middle screen, so the rectangle that `room.py` prints must match `--sx --sy --sw --sh` in `site.css`. `tex/room` holds matching stills of the raw and finished edits.
+The opening: `python timeline.py` draws the display on the desk, `python desk.py wide bg studio 100 52 out.png` photographs the stage (`bg`: `studio`, `wall`) and the grading desk (`fg`: `studio`, `wall`, `desk`), upright and wide: ten renders. `post_hero.py` packs them and the stills for the first paint into `public/hero`. The line it prints goes into `SEAT` in `src/components/site/sign.ts`.
 
 The studio behind the scenes: `python stage.py takes-wide 100 110 out.png` (also `takes-tall`, `hall-*`, `work-*`) renders it in the perspective of the scene that stands in it, and `post_stage.py` writes `public/set`. Distances and sizes are in halves of the front screen's height and must match `src/components/site/set.ts`.
 

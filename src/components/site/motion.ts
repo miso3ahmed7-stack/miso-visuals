@@ -47,7 +47,24 @@ export function glide(el: Element, start: string, end: string, place: (k: number
 }
 
 /** The playhead of the opening: where it stands across the view (percent) and how far the camera has walked in (0-1). */
-export const cutline = { x: 50, walk: 0 };
+export const cutline = { x: 50, walk: 0, /** Where the guide stands while it pushes, in pixels from the top; 0 until the scene is there. */ floor: 0, /** The lights are on. */ up: false };
+
+/** How the phone is held against how it was held a moment ago, -1 to 1 each way. It stays at 0 where the system keeps that to itself. */
+export const tilt = { x: 0, y: 0, live: false };
+if (typeof window !== "undefined" && matchMedia("(pointer: coarse)").matches) {
+  let level: [number, number] | null = null;
+  addEventListener("deviceorientation", (e) => {
+    if (e.gamma === null || e.beta === null || reducedMotion()) return;
+    const side = innerWidth > innerHeight, a = side ? e.beta : e.gamma, b = side ? e.gamma : e.beta;
+    level ??= [a, b];
+    // What counts as level follows the hand slowly, so any way of holding it ends up in the middle.
+    level[0] += (a - level[0]) * 0.008;
+    level[1] += (b - level[1]) * 0.008;
+    tilt.x = clamp((a - level[0]) / 15, -1, 1);
+    tilt.y = clamp((b - level[1]) / 15, -1, 1);
+    tilt.live = true;
+  }, { passive: true });
+}
 
 /** The run of videos, shared by the ring that shows them and the guide that walks visitors through them. */
 export const reels = {

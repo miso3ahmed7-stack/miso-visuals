@@ -109,6 +109,7 @@ export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The sec
         const s = SETS[set]({ W, H, t, on, phone: isPhone() });
         d.gl.size(W, F);
         d.gl.begin(performance.now(), ms);
+        if (d.gl.asking) return;
         d.gl.light(s.lights);
         d.gl.dust({ ...s.dust, power: AIR.dust * clamp(on * 1.5), shift: (-top / H) * 0.25 });
         pen.globalCompositeOperation = "copy";

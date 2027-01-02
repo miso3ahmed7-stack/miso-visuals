@@ -6,7 +6,7 @@ import { makeClip, type Clip } from "./clip";
 import Flip from "./Flip";
 import { AIR, makeStage, strike, tube, type Box, type Light, type Stage } from "./gl";
 import { backdrop, type Backdrop } from "./set";
-import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 
 const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
 /** Seconds after a take arrives: it stands raw, the cut runs over it, the finished edit is held, then the line waits for a hand. */
@@ -35,7 +35,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         const caps = [...el.querySelectorAll<HTMLElement>(".take-cap")], tags = [...el.querySelectorAll<HTMLElement>(".tags span")], bars = [...el.querySelectorAll<HTMLElement>(".picker button")];
         const takes = items.map(() => ({ x: 100, t: 0, done: false }));
         const clips: ({ raw: Clip; fin: Clip } | null)[] = items.map(() => null);
-        let studio: Backdrop | null = null, gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, seen = "", run = 1;
+        let studio: Backdrop | null = null, gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, swing = 0, rest = 0, held = -1, seen = "", run = 1;
         const size = { H: 1, step: 1, x: 0, y: 0, w: 1, h: 1, P: 1200 };
         const measure = () => {
           let x = 0, y = 0;
@@ -181,11 +181,17 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           // The block rests squarely on every stop and turns between two.
           const a = Math.floor(at), f = at - a, turned = a + (f < 0.5 ? 4 * f ** 3 : 1 - (2 - 2 * f) ** 3 / 2), front = Math.min(n - 1, Math.round(turned)), off = turned - front;
           lean = damp(lean, (takes[front].x - 50) * 0.0022, 6, dt);
-          yaw = Math.sin(t * 0.55) * 0.085 + lean;
+          swing = damp(swing, tilt.x, 4, dt);
+          yaw = Math.sin(t * 0.55) * 0.085 + lean + swing * 0.14;
           perform(front, off, Math.min(0.3, ms / 1000)); // by the clock, so it is no slower on a slow phone
           cast(front, off, g > 0.3);
           clips.forEach((c) => c?.fin.update());
           ready(front + 1);
+          // At rest thirty pictures a second show the same: the film has no more, and the block only breathes.
+          rest += dt;
+          if (Math.abs(off) < 0.002 && takes[front].done && g > 0.995 && Math.abs(swing - tilt.x) < 0.03 && takes[front].x === held && rest < 0.03) return;
+          rest = 0;
+          held = takes[front].x;
           paint(front, off, ms);
           words(front, off);
         };

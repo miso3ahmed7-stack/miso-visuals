@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { makeClip, type Clip } from "./clip";
 import { AIR, makeStage, picture, strike, tube, type Box, type Light, type Stage, type Tex } from "./gl";
 import { backdrop, type Backdrop } from "./set";
-import { clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 
 /** The reel on each desk's screen, and the parts of a real edit the motion desk puts on. */
 const REELS = ["coach", "safer-lifts", "chest", "shoulders", "full-body"], PARTS = ["/shot/title.webp", "/shot/card.webp"];
@@ -151,8 +151,8 @@ export default function Desks({ go }: { go: (front: number, at: number) => void 
         t += dt;
         at = Math.abs(to - at) > 1.6 ? to : damp(at, to, 9, dt);
         g = damp(g, clamp(((scrollY - st.start) / size.H + 0.75) / 0.65), 8, dt);
-        mouse.x = damp(mouse.x, aim.x, 3, dt);
-        mouse.y = damp(mouse.y, aim.y, 3, dt);
+        mouse.x = damp(mouse.x, aim.x + tilt.x, 3, dt);
+        mouse.y = damp(mouse.y, aim.y + tilt.y, 3, dt);
         const near = Math.round(at);
         if (Math.abs(at - near) < 0.32) since[near] += Math.min(0.3, ms / 1000);
         paint(ms);

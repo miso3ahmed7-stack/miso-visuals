@@ -4,7 +4,7 @@
  * Every picture has two states, raw and finished; whatever lies left of the playhead shows the first.
  */
 /** Learned while running: a device that cannot keep up with video gets the stills, and everything else stays smooth. */
-export const limits = { weak: false, /** No light in the air and a plain mirror for a floor. */ dim: false, /** The device itself holds the page to 30 frames a second. */ capped: false };
+export const limits = { weak: false, /** No light in the air and a plain mirror for a floor. */ dim: false, /** The device itself holds the page to 30 frames a second. */ capped: false, /** Whether that has been looked into. */ known: false, /** How much of full sharpness this device can carry: what one scene found out holds for the next. */ scale: 1 };
 /** The look of the finished room. Colours are added to shadows and highlights, 0-1; G switches it off and on to compare. */
 export const GRADE = {
   shadows: [-0.012, 0.012, 0.017], lights: [0.05, 0.016, -0.045],
@@ -120,18 +120,22 @@ const SETV = `#version 300 es
 in vec2 p;out vec2 uv;uniform vec2 res;uniform vec4 at,crop;
 void main(){uv=p;vec2 s=at.xy+(crop.xy+p*crop.zw-.5)*at.zw;uv=crop.xy+p*crop.zw;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
 const SETF = `#version 300 es
-precision highp float;in vec2 uv;out vec4 o;uniform sampler2D A,B,C,T;uniform vec4 crop,k,m;uniform vec4 spot[12];uniform float lv[12],av;
-void main(){vec2 q=(uv-crop.xy)/crop.zw;vec4 a=texture(A,q);float w=texture(B,q).r,s=texture(C,q).r;
+precision highp float;in vec2 uv;out vec4 o;uniform sampler2D A,B,C,T;uniform vec4 crop,k,m;uniform vec4 spot[12],r;uniform float lv[12],av,cut,odd;
+void main(){vec2 q=(uv-crop.xy)/crop.zw;vec4 a=texture(A,q);float w=texture(B,q).r;vec3 sc=texture(C,q).rgb;float s=r.w>.5?max(sc.r,max(sc.g,sc.b)):sc.r;
+ // left of the playhead the same room as it came out of the camera: flat, grey, half lit
+ bool raw=gl_FragCoord.x<cut;float ks=raw?r.x:k.x,kw=raw?r.y:k.y;if(raw){float y=dot(a.rgb,vec3(.3,.59,.11));a.rgb=mix(vec3(y),a.rgb,.2)*.8+.022*a.a;}
  // k: studio, wall, opacity, whether this layer is the letters; m: top of the floor, row stretch, hint of tint
  // which letter lights this point: only worth asking where the sign's light falls, and below the screens
- float L=av,gr=0.;if(s>.02&&uv.y>m.x-.02&&av>.002){float sum=1e-6,sl=0.,g=0.;for(int i=0;i<12;i++){vec2 d=(uv-spot[i].xy)/vec2(spot[i].z*.62,spot[i].w*m.y);float e=exp(-min(dot(d,d),60.));sum+=e;sl+=e*lv[i];if(i==int(m.z))g=e;}
+ float L=av,gr=0.;if(r.w>.5){float x=clamp(uv.x*12.-.5,0.,11.);int i=int(x);L=mix(lv[i],lv[min(i+1,11)],fract(x));}
+ else if(odd>.01&&s>.02&&uv.y>m.x-.02){float sum=1e-6,sl=0.,g=0.;for(int i=0;i<12;i++){vec2 d=(uv-spot[i].xy)/vec2(spot[i].z*.62,spot[i].w*m.y);float e=exp(-min(dot(d,d),60.));sum+=e;sl+=e*lv[i];if(i==int(m.z))g=e;}
  L=sl/sum;gr=smoothstep(.3,.7,g/sum);}
  vec3 on=mix(vec3(1.,.985,.955),vec3(.12,1.,.45),gr)*mix(1.,1.25,gr);
  vec3 t=texture(T,vec2(.5+(uv.x-.5)*.8,.45)).rgb*m.w+vec3(.1);
  // through the panes of the wall the films show; the plate only adds the light in the air there
  float pane=k.w>.5?0.:smoothstep(.5,.6,w)*step(uv.y,m.x);
  float wf=k.w>.5?w:pow(w,1.7)*1.25,sf=k.w>.5?min(1.,s*1.14):pow(s,1.3);
- vec3 c=a.rgb*k.x;c=1.-(1.-c)*(1.-clamp(t*wf*k.y*(1.-pane),0.,1.));c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(on*sf*L,0.,1.));
+ if(raw)t=vec3(dot(t,vec3(.33)))*.8;if(r.w>.5)on=vec3(1.06);
+ vec3 c=a.rgb*ks*mix(1.,.42,pane);c=1.-(1.-c)*(1.-clamp(t*wf*kw*(1.-pane),0.,1.));c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(on*(r.w>.5?sc:vec3(sf))*L*(raw?r.z:1.),0.,1.));
  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.*step(.004,c.g);
  o=vec4(c*k.z,(k.w>.5?a.a:1.-pane)*k.z);}`;
 const DUSTF = `#version 300 es
@@ -204,7 +208,9 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   let dead = false, W = 1, H = 1, pace = 16, slow = 0, uneven = 9;
   // Sharp to start with; a device that cannot keep up gets fewer pixels rather than fewer frames.
   const full = soft ? 1 : Math.min(devicePixelRatio || 1, innerWidth < 861 ? 2.5 : 2);
-  let ratio = full;
+  /** As far down as it goes: still clean on a phone, a little soft on a screen that has only one pixel to a point. */
+  const least = full > 1.5 ? 1.15 : full * 0.75;
+  let ratio = Math.max(least, full * limits.scale), held = 0, asked = 0;
   const gone = (e: Event) => { e.preventDefault(); dead = true; lost(); };
   canvas.addEventListener("webglcontextlost", gone);
   /** Without numbers it measures its canvas; a canvas that is not on the page has to be told. */
@@ -287,6 +293,8 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   return {
     size,
     get alive() { return !dead; },
+    /** Nothing is being drawn right now: see `begin`. */
+    get asking() { return held > 0; },
     tex(): Tex { const t = gl.createTexture()!; return { t, w: 0, h: 0 }; },
     /** Put a picture (with smaller copies for when it is far away) or the current frame of a video into a texture. */
     fill(x: Tex, src: ImageBitmap | HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, w: number, h: number) {
@@ -307,25 +315,32 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
     /** `ms` is how long the device took between two frames, whether or not this scene had anything new to draw in them. */
     begin(now: number, ms: number, soft?: { lights: Light[]; spill?: Spill[] }) {
       now_ = now;
+      // A question put to the device: for a few frames nothing is drawn and the last picture stays up. If the frames still come at 30 a
+      // second it is saving power and nothing we draw less of would help; if they come quicker, the drawing was too much for it.
+      if (held > 0) {
+        if (held < 8) asked += ms;
+        if (--held) return;
+        limits.known = true;
+        limits.capped = asked / 7 > 28;
+        slow = 0;
+        if (!limits.capped) limits.dim = true;
+      }
       // Only slowness that lasts counts: a stumble while the page loads takes nothing away. Counted by time, so a slow device is helped just as soon.
       if (ms > 4 && ms < 400) {
-        const k = Math.min(5, ms / 16), late = ms > (limits.capped ? 36 : 23);
+        const k = Math.min(5, ms / 16), late = ms > (limits.capped ? 37 : 23);
         pace += (Math.min(ms, 120) - pace) * Math.min(0.5, 0.05 * k);
         uneven += (Math.min(20, Math.abs(ms - pace)) - uneven) * 0.05;
         slow = Math.max(0, slow + (late ? k : -k * 0.8));
       }
-      if (slow > 45 && (!limits.dim || ratio > Math.min(full, 1.3))) {
-        // The light goes first, then some of the sharpness.
-        if (!limits.dim) limits.dim = true; else { ratio = Math.max(Math.min(full, 1.3), ratio * 0.8); size(); }
-        slow = 0;
-      } else if (slow > 90 && !limits.capped && pace > 32 && pace < 35 && uneven < 1.8) {
-        // Nothing helped and it runs at a steady 30: the phone is saving power, not struggling. Give everything back.
-        limits.capped = true;
-        limits.dim = false;
-        ratio = full;
-        slow = 0;
-        size();
-      } else if (slow > 200 && pace > 36) limits.weak = true; // let the stills stand in for the video
+      if (slow > 45) {
+        if (!limits.known && pace > 31 && pace < 36 && uneven < 2.5) { held = 9; asked = 0; return; }
+        // The light goes first, then some of the sharpness, and in the end the moving pictures.
+        if (!limits.dim) { limits.dim = true; slow = 0; }
+        else if (ratio > least) { limits.scale *= 0.8; size(); slow = 0; }
+        else if (slow > 200 && pace > 36) limits.weak = true;
+      }
+      const sharp = Math.max(least, full * limits.scale);
+      if (sharp !== ratio) { ratio = sharp; size(); }
       // Soft light first, on its own small canvas, so the big one is drawn in a single go.
       poured = false;
       if (soft && look.on && !limits.dim && !dead) {
@@ -354,7 +369,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       
     },
     draw(q: Quad) {
-      if (!q.raw.w || !q.fin.w) return;
+      if (held || !q.raw.w || !q.fin.w) return;
       const [ex, ey] = q.eye ?? [0, 0], a = q.ry ?? 0;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, q.raw.t);
@@ -374,10 +389,10 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     /** Adds light to what has been drawn so far. */
-    light(all: Light[]) { if (!dead && look.on && !limits.dim) shine(all, canvas.width); },
+    light(all: Light[]) { if (!dead && !held && look.on && !limits.dim) shine(all, canvas.width); },
     /** Pours the soft light handed to `begin` over what has been drawn so far, right of `cut`. */
     pour(cut = 0) {
-      if (!low || !poured) return;
+      if (!low || !poured || held) return;
       gl.useProgram(low.p);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, low.tex);
@@ -390,7 +405,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
     },
     /** Dust floating in the light around a point; `shift` is how far the page has carried it, in screens. */
     dust(q: { x: number; y: number; w: number; h: number; power: number; shift?: number; n?: number; cut?: number }) {
-      if (dead || !look.on || limits.dim || q.power <= 0.01) return;
+      if (dead || held || !look.on || limits.dim || q.power <= 0.01) return;
       if (dust === undefined) { const p = built(job.dust); if (p) dust = { p, u: names(p, ["res", "spot", "k", "cut"]), none: gl.createVertexArray()! }; else if (p === null) dust = null; }
       if (!dust) return;
       gl.useProgram(dust.p);
@@ -414,9 +429,9 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       x.h = src.height;
     },
     /** One layer of the photographed set with its lights as they are now. `crop` is the part of the frame the pictures hold. */
-    lit(q: { studio: Tex; wall: Tex; sign: Tex; letters?: boolean; x: number; y: number; w: number; h: number; crop: Box; level: [studio: number, wall: number]; alpha?: number; spots: Float32Array; on: Float32Array; green: number; floor: number }) {
-      if (dead || !q.studio.w || !q.wall.w || !q.sign.w) return;
-      if (set_ === undefined) { const p = start(SETV, SETF); set_ = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["res", "at", "crop", "k", "m", "spot", "lv", "av", "A", "B", "C", "T"]) } : null; }
+    lit(q: { studio: Tex; wall: Tex; sign: Tex; letters?: boolean; x: number; y: number; w: number; h: number; crop: Box; level: [studio: number, wall: number]; alpha?: number; spots: Float32Array; on: Float32Array; green: number; floor: number; /** The playhead, in CSS pixels, and how much of each light there is on its raw side. */ cut?: number; raw?: [studio: number, wall: number, sign: number]; /** The sign's own light is in colour. */ colour?: boolean }) {
+      if (dead || held || !q.studio.w || !q.wall.w || !q.sign.w) return;
+      if (set_ === undefined) { const p = start(SETV, SETF); set_ = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["res", "at", "crop", "k", "m", "spot", "lv", "av", "odd", "r", "cut", "A", "B", "C", "T"]) } : null; }
       if (!set_) return;
       const u_ = set_.u;
       gl.useProgram(set_.p);
@@ -428,17 +443,20 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.uniform2f(u_.res, W, H);
       gl.uniform4f(u_.at, q.x, q.y, q.w, q.h);
       gl.uniform4f(u_.crop, ...q.crop);
+      gl.uniform1f(u_.cut, ((q.cut ?? -9) / W) * canvas.width);
+      gl.uniform4f(u_.r, ...(q.raw ?? [0, 0, 0]) as [number, number, number], q.colour ? 1 : 0);
       gl.uniform4f(u_.k, q.level[0], q.level[1], q.alpha ?? 1, q.letters ? 1 : 0);
       gl.uniform4f(u_.m, q.floor, q.letters ? 0.5 : 2.4, q.green, 1.9);
       gl.uniform4fv(u_.spot, q.spots);
       gl.uniform1fv(u_.lv, q.on);
       gl.uniform1f(u_.av, q.on.reduce((a, b) => a + b, 0) / q.on.length);
+      gl.uniform1f(u_.odd, q.green >= 0 && Math.max(...q.on) > 0.002 ? 1 : Math.max(...q.on) - Math.min(...q.on));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.useProgram(pr);
     },
     /** Measures the picture in `tex` and draws the result: `n` by `n` samples for each colour. */
     scope(q: { tex: Tex; box: Box; x: number; y: number; w: number; h: number; power: number; n: number }) {
-      if (dead || q.power <= 0.01 || !q.tex.w) return;
+      if (dead || held || q.power <= 0.01 || !q.tex.w) return;
       if (scope === undefined) { const p = start(SCOPEV, SCOPEF); scope = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["A", "ra", "at", "res", "k"]), none: gl.createVertexArray()! } : null; }
       if (!scope) return;
       gl.useProgram(scope.p);

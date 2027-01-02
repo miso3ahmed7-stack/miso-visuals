@@ -2,7 +2,7 @@
 import { useRef, type ReactNode } from "react";
 import { makeClip, type Clip } from "./clip";
 import { AIR, makeStage, picture, strike, tube, type Box, type Light, type Stage, type Tex } from "./gl";
-import { clamp, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { clamp, damp, gsap, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
 import { SIGN, type Sign } from "./sign";
 
 const ease = (k: number) => { const x = clamp(k); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -27,7 +27,7 @@ export default function Finale({ brand, line, children }: { brand: string; line:
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const el = root.current!, run = el.querySelector<HTMLElement>(".finale-run")!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = el.querySelector<HTMLCanvasElement>(".stage")!, copy = el.querySelector<HTMLElement>(".finale-copy")!;
-        let gl: Stage | null = null, sheet: Tex | null = null, clip: Clip | null = null, parts: Record<string, Tex> = {}, live = false, gone = false, asked = false, got = 0, at = 0, t = 0, told = -1, full = 0;
+        let gl: Stage | null = null, sheet: Tex | null = null, clip: Clip | null = null, parts: Record<string, Tex> = {}, live = false, gone = false, asked = false, got = 0, at = 0, t = 0, told = -1, full = 0, rest = 0;
         let sign: Sign = SIGN.wide, tall = false;
         const size = { W: 1, H: 1, view: 1, w: 1, h: 1, top: 0, k: 1, walk: 0 }, mouse = { x: 0, y: 0, tx: 0, ty: 0 }, hit = new Float32Array(12), on = new Float32Array(12);
         const measure = () => {
@@ -106,10 +106,14 @@ export default function Finale({ brand, line, children }: { brand: string; line:
           const dt = Math.min(0.05, ms / 1000), to = clamp((scrollY - st.start) / Math.max(1, st.end - st.start));
           t += dt;
           at = Math.abs(to - at) > 0.6 ? to : damp(at, to, 7, dt);
-          mouse.x = damp(mouse.x, mouse.tx, 3, dt);
-          mouse.y = damp(mouse.y, mouse.ty, 3, dt);
+          mouse.x = damp(mouse.x, mouse.tx + tilt.x, 3, dt);
+          mouse.y = damp(mouse.y, mouse.ty + tilt.y, 3, dt);
           clip?.update();
-          paint(ms, Math.min(0.3, ms / 1000));
+          // Once it stands, thirty pictures a second are all there is to see.
+          rest += Math.min(0.3, ms / 1000);
+          if (rest < 0.03 && Math.abs(to - at) < 1e-4 && (full > 3 || at < CUE.first) && Math.abs(mouse.x - mouse.tx - tilt.x) < 0.03) return;
+          paint(ms, rest);
+          rest = 0;
           const c = ease((at - CUE.say) / 0.1);
           if (c === told) return;
           told = c;
