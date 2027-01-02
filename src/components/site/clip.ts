@@ -1,3 +1,5 @@
+import { pairOf, parseVideo } from "@/lib/media";
+import type { Project } from "@/lib/types";
 import { limits, picture, type Box, type Stage, type Tex } from "./gl";
 
 /** On a metered or very slow connection the stills do the work and no video is fetched. */
@@ -14,6 +16,13 @@ const inTurn = (f: () => void) => { if (line.push(f) === 1) requestAnimationFram
 export type ClipSource = {
   /** A video with the raw take in its left half and the finished edit in its right half, or just the finished edit. */
   film: string; still: string; pair: boolean;
+};
+
+/** What there is to show of a project: one file with the raw take beside the finished edit when there is one. */
+export const sourceOf = (p: Project): ClipSource | null => {
+  const v = parseVideo(p.videoUrl), pair = pairOf(p.videoUrl), still = p.coverUrl || p.posterUrl;
+  if (pair) return { film: `${pair}.mp4`, still: `${pair}.webp`, pair: true };
+  return still ? { film: v?.kind === "file" ? v.src : "", still, pair: false } : null;
 };
 
 /**

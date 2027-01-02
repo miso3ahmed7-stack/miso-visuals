@@ -33,7 +33,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         const el = root.current!, q = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!;
         const pin = q(".pin"), canvas = q<HTMLCanvasElement>(".stage"), mon = q(".monitor"), blade = q(".blade"), hand = q<HTMLInputElement>(".monitor input"), foot = q(".monitor-foot");
         const caps = [...el.querySelectorAll<HTMLElement>(".take-cap")], tags = [...el.querySelectorAll<HTMLElement>(".tags span")], bars = [...el.querySelectorAll<HTMLElement>(".picker button")];
-        const takes = items.map(() => ({ x: 100, t: 0, done: false }));
+        const takes = items.map(() => ({ x: 100, t: 0, done: false, held: false, idle: 0 }));
         const clips: ({ raw: Clip; fin: Clip } | null)[] = items.map(() => null);
         let studio: Backdrop | null = null, gl: Stage | null = null, near = false, asked = false, gone = false, lead = -1, at = 0, g = 0, t = 0, lean = 0, yaw = 0, swing = 0, rest = 0, held = -1, seen = "", run = 1;
         const size = { H: 1, step: 1, x: 0, y: 0, w: 1, h: 1, P: 1200 };
@@ -77,6 +77,8 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
         /** The performance of a take, once: raw, cut, finished. */
         const perform = (front: number, off: number, dt: number) => {
           const o = takes[front];
+          // Left alone in the middle, the line stirs once: it can be dragged.
+          if (o.done && !o.held && o.idle < 9 && Math.abs(off) < 0.05) { o.idle += dt; const q = o.idle - 1.1; if (q > 0 && q < 1.5) { o.x = 50 + Math.sin(q * 6.3) * 11 * Math.sin((q / 1.5) * Math.PI); hand.value = o.x.toFixed(1); } }
           takes.forEach((x, j) => { if (j !== front && !x.done && x.t) { if (x.t > SHOW.raw + 0.5) x.done = true; else x.t = 0; x.x = x.done ? 50 : 100; } });
           if (o.done || g < 0.9 || Math.abs(off) > 0.3) return;
           o.t += dt;
@@ -195,7 +197,7 @@ export default function Takes({ items, videos, flat }: { items: Comparison[]; vi
           paint(front, off, ms);
           words(front, off);
         };
-        const pull = () => { if (lead < 0) return; const o = takes[lead]; o.done = true; o.x = +hand.value; };
+        const pull = () => { if (lead < 0) return; const o = takes[lead]; o.done = o.held = true; o.x = +hand.value; };
         hand.addEventListener("input", pull);
         const st = ScrollTrigger.create({ trigger: el, start: "top top", end: "bottom bottom", onRefresh: (x) => { run = x.end - x.start; measure(); } });
         const early = ScrollTrigger.create({ trigger: el, start: "top 240%", once: true, onEnter: () => whenIdle(build) });

@@ -138,6 +138,24 @@ void main(){vec2 q=(uv-crop.xy)/crop.zw;vec4 a=texture(A,q);float w=texture(B,q)
  vec3 c=a.rgb*ks*mix(1.,.42,pane);c=1.-(1.-c)*(1.-clamp(t*wf*kw*(1.-pane),0.,1.));c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(on*(r.w>.5?sc:vec3(sf))*L*(raw?r.z:1.),0.,1.));
  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.*step(.004,c.g);
  o=vec4(c*k.z,(k.w>.5?a.a:1.-pane)*k.z);}`;
+/* A film can, photographed by blender/can.py once for each of three lights and in three finishes, and once more wrapped in white
+   paper: that says how light falls on a label wherever it is stuck, so a flat label can be bent round the can and turned with it. */
+const CANV = `#version 300 es
+in vec2 p;out vec2 uv;uniform vec2 res;uniform vec4 at;
+void main(){uv=p;vec2 s=at.xy+(p-.5)*at.zw;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
+const CANF = `#version 300 es
+precision highp float;in vec2 uv;out vec4 o;uniform sampler2D A,L;uniform vec4 geo,k;uniform vec3 lab,lv;uniform vec3 look;
+const vec3 WARM=vec3(1.,.86,.68),GREEN=vec3(.42,1.,.64),SKY=vec3(.9,.98,1.);const float PI=3.14159265,R=1.01,Z0=.155,Z1=.425;
+vec2 at_(vec2 p,float c,float r){return (vec2(c,r)+clamp(p,.004,.996))/vec2(3.,4.);}
+vec3 scr(vec3 a,vec3 b){return 1.-(1.-a)*(1.-clamp(b,0.,1.));}
+void main(){vec2 p=vec2(uv.x,look.z+uv.y*(1.-look.z));float seen=look.x;if(k.w>0.){p.y=1.-p.y;seen*=k.w*pow(max(0.,1.-uv.y*1.25),1.5);}
+ vec4 l=texture(A,at_(p,0.,k.x));float x=clamp((p.x-.5)*geo.x,-R+.001,R-.001),y=sqrt(R*R-x*x),s=(.5-p.y)*geo.y,z=.25+(s+y*geo.z)/geo.w,f=mod(asin(x/R)-k.y+PI,2.*PI)-PI;
+ // where on the can this point is: across gives the angle, and with the angle the height; so where on the flat label
+ vec2 q=vec2(f/lab.z+.5,(Z1-z)/(Z1-Z0)),e=step(vec2(0.),q)*step(q,vec2(1.)),v=vec2(clamp(q.x,0.,1.),lab.x+clamp(q.y,.01,.99)*lab.y);
+ float in_=e.x*e.y;vec4 b=texture(L,v)*in_;float sh=texture(L,v+vec2(-.004,-.035*lab.y),3.).a*in_;vec3 c=vec3(0.);
+ if(b.a<.995){c=scr(l.rgb*WARM*lv.x,texture(A,at_(p,1.,k.x)).rgb*GREEN*lv.y);c=scr(c,texture(A,at_(p,2.,k.x)).rgb*SKY*lv.z);c*=(1.-k.z*smoothstep(-.005,.02,s+y*geo.z-.25*geo.w))*(1.-.5*sh)*(1.-b.a);}
+ if(b.a>.004){vec3 w=mix(WARM,vec3(1.),.45)*textureLod(A,at_(p,0.,3.),0.).r*lv.x+mix(GREEN,vec3(1.),.5)*textureLod(A,at_(p,1.,3.),0.).r*lv.y+SKY*textureLod(A,at_(p,2.,3.),0.).r*lv.z;c+=b.rgb*(1.-exp(-w*1.25))*1.12;}
+ o=vec4(min(c,vec3(1.))*look.y,l.a)*seen;}`;
 const DUSTF = `#version 300 es
 precision mediump float;in vec4 c;in float soft;out vec4 o;uniform float cut;
 void main(){if(gl_FragCoord.x<cut)discard;float r=length(gl_PointCoord-.5)*2.;float a=mix(exp(-r*r*4.5),smoothstep(1.,.82,r)*(.55+.45*r),soft);o=vec4(c.rgb*c.a*a,0.);}`;
@@ -183,6 +201,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   /** The program, null if it failed, undefined while it is still being compiled. */
   const built = (x: WebGLProgram) => (later && !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR) ? undefined : gl.getProgramParameter(x, gl.LINK_STATUS) ? x : null);
   const first = start(VERT, LOOK), job = { air: start(AIRV, AIRF), dust: start(DUSTV, DUSTF), sip: start(VERTSIP, SIPF), out: start(AIRV, SPILLF), pour: start(VERTSIP, POURF) };
+  let can_: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } | null | undefined;
   let set_: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } | null | undefined;
   let scope: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; none: WebGLVertexArrayObject } | null | undefined;
   const pr = gl.getProgramParameter(first, gl.LINK_STATUS) ? first : null;
@@ -207,14 +226,16 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   let spill: { sip: WebGLProgram; su: Record<string, WebGLUniformLocation | null>; out: WebGLProgram; ou: Record<string, WebGLUniformLocation | null>; tex: WebGLTexture; fbo: WebGLFramebuffer } | null | undefined;
   let dead = false, W = 1, H = 1, pace = 16, slow = 0, uneven = 9;
   // Sharp to start with; a device that cannot keep up gets fewer pixels rather than fewer frames.
-  const full = soft ? 1 : Math.min(devicePixelRatio || 1, innerWidth < 861 ? 2.5 : 2);
+  const best = Math.min(devicePixelRatio || 1, innerWidth < 861 ? 2.5 : 2);
+  let full = soft ? 1 : best;
   /** As far down as it goes: still clean on a phone, a little soft on a screen that has only one pixel to a point. */
-  const least = full > 1.5 ? 1.15 : full * 0.75;
-  let ratio = Math.max(least, full * limits.scale), held = 0, asked = 0;
+  const least = () => (full > 1.5 ? 1.15 : full * 0.75);
+  let ratio = Math.max(least(), full * limits.scale), held = 0, asked = 0;
   const gone = (e: Event) => { e.preventDefault(); dead = true; lost(); };
   canvas.addEventListener("webglcontextlost", gone);
-  /** Without numbers it measures its canvas; a canvas that is not on the page has to be told. */
-  const size = (w0?: number, h0?: number) => {
+  /** Without numbers it measures its canvas; a canvas that is not on the page has to be told, and told how sharp its next scene is. */
+  const size = (w0?: number, h0?: number, sharp?: "light" | "picture") => {
+    if (sharp) { full = sharp === "light" ? 1 : Math.min(best, 2); ratio = Math.max(least(), full * limits.scale); }
     W = w0 ?? (canvas.clientWidth || W);
     H = h0 ?? (canvas.clientHeight || H);
     const k = Math.min(ratio, 2600 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
@@ -336,10 +357,10 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
         if (!limits.known && pace > 31 && pace < 36 && uneven < 2.5) { held = 9; asked = 0; return; }
         // The light goes first, then some of the sharpness, and in the end the moving pictures.
         if (!limits.dim) { limits.dim = true; slow = 0; }
-        else if (ratio > least) { limits.scale *= 0.8; size(); slow = 0; }
+        else if (ratio > least()) { limits.scale *= 0.8; size(); slow = 0; }
         else if (slow > 200 && pace > 36) limits.weak = true;
       }
-      const sharp = Math.max(least, full * limits.scale);
+      const sharp = Math.max(least(), full * limits.scale);
       if (sharp !== ratio) { ratio = sharp; size(); }
       // Soft light first, on its own small canvas, so the big one is drawn in a single go.
       poured = false;
@@ -451,6 +472,30 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.uniform1fv(u_.lv, q.on);
       gl.uniform1f(u_.av, q.on.reduce((a, b) => a + b, 0) / q.on.length);
       gl.uniform1f(u_.odd, q.green >= 0 && Math.max(...q.on) > 0.002 ? 1 : Math.max(...q.on) - Math.min(...q.on));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.useProgram(pr);
+    },
+    /** One can of the stack. `finish`: steel, enamel or worn. `turn`: how far it is turned, in radians. `lid`: how much of its lid lies in the shade of the one above. `mirror`: its reflection in the floor. */
+    can(q: { cans: Tex; labels: Tex; x: number; y: number; w: number; h: number; finish: number; turn: number; label: [first: number, tall: number, span: number]; look: [sin: number, cos: number, w: number, h: number]; lights: [number, number, number]; lid?: number; mirror?: number; alpha?: number; shade?: number; /** How much of the top of the picture is left out because something stands on it. */ under?: number }) {
+      if (dead || held || !q.cans.w || !q.labels.w) return;
+      if (can_ === undefined) { const p = start(CANV, CANF); can_ = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["res", "at", "geo", "k", "lab", "lv", "look", "A", "L"]) } : null; }
+      if (!can_) return;
+      const u_ = can_.u;
+      gl.useProgram(can_.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, q.cans.t);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, q.labels.t);
+      gl.uniform1i(u_.A, 0);
+      gl.uniform1i(u_.L, 1);
+      gl.uniform2f(u_.res, W, H);
+      const less = q.under ?? 0;
+      gl.uniform4f(u_.at, q.x, q.y + (q.h * less) / 2, q.w, q.h * (1 - less));
+      gl.uniform4f(u_.geo, q.look[2], q.look[3], q.look[0], q.look[1]);
+      gl.uniform4f(u_.k, q.finish, q.turn, q.lid ?? 0, q.mirror ?? 0);
+      gl.uniform3f(u_.lab, ...q.label);
+      gl.uniform3f(u_.lv, ...q.lights);
+      gl.uniform3f(u_.look, q.alpha ?? 1, q.shade ?? 1, less);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.useProgram(pr);
     },

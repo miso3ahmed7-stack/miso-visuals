@@ -26,13 +26,14 @@ export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings: s } = await getSiteContent();
-  const images = s.seo.ogImageUrl ? [s.seo.ogImageUrl] : undefined;
+  // What WhatsApp, Instagram and the rest show beside the link
+  const images = [s.seo.ogImageUrl || { url: "/og.jpg", width: 1200, height: 630, type: "image/jpeg", alt: `${s.brand} as a lit sign in front of a wall of edited videos` }];
   return {
     title: s.seo.title,
     description: s.seo.description,
     alternates: { canonical: "/" },
-    openGraph: { title: s.seo.title, description: s.seo.description, url: "/", siteName: s.brand, type: "website", ...(images && { images }) },
-    twitter: { card: "summary_large_image", title: s.seo.title, description: s.seo.description, ...(images && { images }) },
+    openGraph: { title: s.seo.title, description: s.seo.description, url: "/", siteName: s.brand, type: "website", images },
+    twitter: { card: "summary_large_image", title: s.seo.title, description: s.seo.description, images },
   };
 }
 

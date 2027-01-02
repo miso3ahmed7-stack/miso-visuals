@@ -7,12 +7,13 @@ import Brief from "./Brief";
 import Flip from "./Flip";
 import Lamps from "./Lamps";
 import MotionToggle from "./MotionToggle";
+import Pull from "./Pull";
 import Rich from "./Rich";
 
 /** Lights an element's words one by one as it crosses the screen. */
 function litWords(scope: HTMLElement) {
   scope.querySelectorAll("[data-lit]").forEach((el) => {
-    gsap.fromTo(el.querySelectorAll("[data-w]"), { opacity: 0.14 }, { opacity: 1, stagger: 0.1, duration: 0.3, ease: "none", scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 50%", scrub: 0.5 } });
+    gsap.fromTo(el.querySelectorAll("[data-w]"), { opacity: 0.42 }, { opacity: 1, stagger: 0.1, duration: 0.3, ease: "none", scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 50%", scrub: 0.5 } });
   });
 }
 
@@ -59,7 +60,7 @@ export function About({ s }: { s: SiteSettings }) {
             <p className="stand-role">{s.role}</p>
           </div>
         </div>
-        <div className="about-below" data-scene="about">{copy}</div>
+        <div className="about-below" data-scene="about"><Pull />{copy}</div>
       </section>
     );
   }
@@ -103,14 +104,12 @@ export function Contact({ s }: { s: SiteSettings }) {
       <Lamps set="finale" at=".contact" />
       <h2 id="contact-title"><Flip text={c.headlineLine1} /><br /><Flip text={c.headlineLine2} /></h2>
       <div className="contact-in">
-        <div className="contact-side" data-rise="">
-          <p>{c.note}</p>
-          <p className="lines">
-            <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer"><span>WhatsApp</span><b>{c.phone}</b></a>
-            <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer"><span>Instagram</span><b>{c.instagramHandle}</b></a>
-          </p>
-        </div>
+        <p className="contact-note">{c.note}</p>
         <Brief contact={c} brand={s.brand} />
+        <p className="lines">
+          <a href={whatsappUrl(c)} target="_blank" rel="noopener noreferrer"><span>WhatsApp</span><b>{c.phone}</b></a>
+          <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer"><span>Instagram</span><b>{c.instagramHandle}</b></a>
+        </p>
       </div>
     </section>
   );

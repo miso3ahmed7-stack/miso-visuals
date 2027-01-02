@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { pairOf, parseVideo } from "@/lib/media";
 import type { Project } from "@/lib/types";
-import { makeClip, type Clip, type ClipSource } from "./clip";
+import { makeClip, sourceOf, type Clip } from "./clip";
 import { AIR, makeStage, strike, tube, type Light, type Stage } from "./gl";
 import { backdrop, type Backdrop } from "./set";
 import { clamp, damp, gsap, isPhone, MOTION_OK, reels, scrollTo, ScrollTrigger, tilt, useGSAP, viewHeight, whenIdle } from "./motion";
@@ -10,13 +9,6 @@ import Player, { playable } from "./Player";
 
 /** Turn of the ring that brings card `i` to the front, measured the short way round. */
 const wrap = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
-
-/** What the ring needs of a project: one file with the raw take beside the finished edit when there is one. */
-const sourceOf = (p: Project): ClipSource | null => {
-  const v = parseVideo(p.videoUrl), pair = pairOf(p.videoUrl), still = p.coverUrl || p.posterUrl;
-  if (pair) return { film: `${pair}.mp4`, still: `${pair}.webp`, pair: true };
-  return still ? { film: v?.kind === "file" ? v.src : "", still, pair: false } : null;
-};
 
 /**
  * A ring of screens in the dark, all of it on one canvas. It turns by itself, always to the right: each reel is carried to

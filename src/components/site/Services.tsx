@@ -5,8 +5,8 @@ import Flip from "./Flip";
 import Lamps from "./Lamps";
 import { clamp, damp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP } from "./motion";
 
-/** A frame of finished work for each service (public/frames), in the order of the services. */
-const SHOTS = ["05", "02", "08", "06", "07", "03"];
+/** A frame of finished work for each service (public/frames), in the order of the services, and how far down its picture starts. */
+const SHOTS: [frame: string, from: number][] = [["05", 40], ["02", 26], ["08", 26], ["06", 30], ["07", 26], ["03", 26]];
 
 /** The services as a deck of cards in space: the one in front is thrown past the viewer and the next comes forward. */
 export default function Services({ s }: { s: SiteSettings }) {
@@ -26,7 +26,8 @@ export default function Services({ s }: { s: SiteSettings }) {
           const dt = Math.min(0.05, ms / 1000);
           t += dt;
           at = Math.abs(st.progress - at) > 0.4 ? st.progress : damp(at, st.progress, 9, dt);
-          const c = clamp(at * 1.04) * (n - 1), arrive = clamp((el.getBoundingClientRect().top / innerHeight) * 1.1);
+          // Most of the way each card stands still to be read; the change itself is quick.
+          const q = clamp(at * 1.02) * (n - 1), a = Math.floor(q), f = clamp((q - a - 0.28) / 0.6), c = a + f * f * f * (f * (f * 6 - 15) + 10), arrive = clamp((el.getBoundingClientRect().top / innerHeight) * 1.1);
           cards.forEach((card, i) => {
             const d = i - c;
             if (d < -0.98 || d > 3.2) { card.style.visibility = "hidden"; return; }
@@ -62,7 +63,7 @@ export default function Services({ s }: { s: SiteSettings }) {
           {s.services.map((x, i) => (
             <li key={x.id} className="svc" style={{ zIndex: n - i }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <span className="svc-shot"><img src={`/frames/${SHOTS[i % SHOTS.length]}.webp`} alt="" loading="lazy" decoding="async" /></span>
+              <span className="svc-shot"><img src={`/frames/${SHOTS[i % SHOTS.length][0]}.webp`} style={{ objectPosition: `50% ${SHOTS[i % SHOTS.length][1]}%` }} alt="" loading="lazy" decoding="async" /></span>
               <div><h3>{x.title}</h3><p>{x.description}</p></div>
               <i aria-hidden="true" />
             </li>

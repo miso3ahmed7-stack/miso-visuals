@@ -107,9 +107,13 @@ export default function Guide() {
           return { ...post, x: f.left - (small ? arm(k) - 4 : R * 0.5), y: floor, key: `show${i}` };
         }
         case ".index": {
-          const left = reels.titles.map((_, i) => i).filter((i) => !reels.seen.has(i)), foot = box(".index-more")!;
-          if (small || !left.length || foot.top > H * 0.8) return { ...dock, x: small ? dock.x : W * 0.68, key: "list", pose: "vibe", look: [-0.4, 0] };
-          return { x: W - R * 1.3, y: on(foot.bottom, 0.85), s: 0.85, pose: "wave", key: "index", say: `${left.length === 1 ? reels.titles[left[0]] : `${left.length} videos`} still to see.`, act: { label: "Show me", run: () => reels.go(left[0]) }, look: [-0.4, 0] };
+          const left = reels.titles.map((_, i) => i).filter((i) => !reels.seen.has(i)), pile = box(".cans")!, lid = pile.top + pile.width * 0.13;
+          const film = box(".print"), room = !film || !film.width || pile.left - film.right > R * 4.2;
+          const say = left.length && room ? { say: `${left.length === 1 ? reels.titles[left[0]] : `${left.length} videos`} still to see.`, act: { label: "Show me", run: () => reels.go(left[0]) } } : {};
+          // Upright there is only the top of the stack to stand on; beside it there is a floor.
+          if (small) return lid > R * 2.1 && lid < H - 12 ? { x: pile.left + pile.width * 0.72, y: on(lid, 0.8), s: 0.8, key: "pile", ride: true, pose: "vibe", look: [-0.4, 0.5] } : null;
+          const beside = { x: pile.left - R * 1.15, y: on(Math.min(H - 10, pile.bottom - pile.width * 0.02), 0.95), s: 0.95, side: "left" as const, dir: [1, 0.3] as [number, number], look: [0.8, -0.1] as [number, number] };
+          return left.length && box(".index-more")!.bottom > 0 && pile.bottom < H * 1.25 ? { ...beside, key: "index", pose: "point", ...say } : { ...beside, key: "list", pose: "point" };
         }
         case ".viewer": {
           const m = box(".monitor")!, picks = [...document.querySelectorAll<HTMLElement>(".picker button")], i = picks.findIndex((q) => q.ariaPressed === "true");
@@ -117,6 +121,7 @@ export default function Guide() {
             ? document.querySelector(".takes") ? { ...dock, dir: [-0.6, -0.9], look: [-0.6, -0.6] } : { x: edge(), y: clamp(on(m.top, 0.85), H * 0.24, H * 0.8), s: 0.85, dir: [-0.7, -0.8], look: [-0.6, 0.7] }
             : { x: m.left - R * 0.72, y: clamp(on(m.bottom), H * 0.25, H - R), dir: [1, 0.25], look: [0.9, -0.2] };
           const ms = held(`pair${i}`, now), next = picks[i + 1];
+          if (small && document.querySelector(".takes")) return { ...base, key: "watch", pose: "point" }; // the words under the picture need the room, and the line shows by itself that it moves
           if (!i && ms < 4200) return { ...base, key: "watch", pose: "point" }; // the first cut speaks for itself
           if (ms < 8500 || !picks.length) return { ...base, key: `pair${i}`, pose: "point", say: i > 0 ? `${i + 1} of ${picks.length}. ${picks[i].textContent}.` : "Your turn. Drag the line." };
           return next
@@ -133,20 +138,36 @@ export default function Guide() {
           const list = small ? box(".desk ol")! : null;
           return { ...dock, y: list && list.top < H ? Math.min(dock.y, on(list.top - 6, size)) : dock.y, key: "team", pose: "vibe", look: [-0.5, 0] };
         }
-        case ".stand": return { ...dock, key: "stand", pose: "wave", look: [-0.5, -0.4] };
+        case ".stand": return small ? null : { ...dock, key: "stand", pose: "wave", look: [-0.5, -0.4] };
         case ".finale": { const c = $(".finale-copy")!; return { ...dock, key: +c.style.opacity > 0.9 ? "end" : "name", pose: +c.style.opacity > 0.9 ? "wave" : "vibe", look: [-0.5, -0.4] }; }
         case ".foot": return { ...dock, key: "foot", pose: "wave", look: [-0.5, -0.2] };
         case ".contact": {
-          const h = box(".contact h2")!;
-          if (h.bottom > H * 0.22) return small
-            ? { ...dock, s: 0.64, y: Math.min(dock.y, on(h.bottom + 92, 0.64)), key: "contact", ride: said.has("contact"), lift: 54, pose: "wave", say: "Pick what you need. I'll write the message." }
-            : { ...dock, x: W * 0.69, s: 0.54, y: Math.min(dock.y, on(h.bottom, 0.54)), key: "contact", ride: said.has("contact"), side: "right", lift: R * 0.45, pose: "wave", say: "Pick what you need. I'll write the message for you." };
-          return { ...dock, key: "form", pose: "idle", look: [-0.5, 0] };
+          // Once the brief is complete it shows where to send it, if there is room beside the button.
+          const go = box(".brief-go")!, k = 0.5;
+          if (!small && document.querySelector('.brief[data-ready="true"]') && go.top > 90 && go.bottom < H - 8) return { x: go.right + R * 0.75, y: on(go.bottom, k), s: k, key: "send", ride: true, leap: true, side: "right", pose: "point", dir: [-1, 0.15], look: [-0.8, 0], say: "Your message is written. Send it when you like." };
+          return box(".contact h2")!.bottom > H * 0.22 ? { ...dock, key: "contact", pose: "wave", look: [-0.5, 0] } : { ...dock, key: "form", pose: "idle", look: [-0.5, 0] };
         }
         default: return { ...dock, key: at, pose: "idle", look: [-0.4, 0] };
       }
     };
 
+    let restless = 0, looked = 0, aside = 0;
+    /** How far up it has to move to stand clear of everything that can be read or pressed; 0 if nowhere is any better. */
+    const clearOf = (stop: Stop) => {
+      const s = stop.s ?? 1, x = clamp(stop.x, R * 0.5, W - R * 0.5), l = x - R * 0.4 * s, r = x + R * 0.4 * s, tall = R * 1.75 * s, foot = stop.y + R * 0.86 * s, taken: [number, number][] = [];
+      const range = document.createRange();
+      for (const n of document.querySelectorAll<HTMLElement>("main :is(h1,h2,h3,p,legend,textarea,a,button,label>span)")) {
+        const b = n.getBoundingClientRect();
+        if (b.bottom < 0 || b.top > H || b.right < l || b.left > r || !b.width) continue;
+        if (!n.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (n.matches("a,button,textarea,label>span") && !n.closest("p,.cans,.picker")) { taken.push([b.top, b.bottom]); continue; }
+        range.selectNodeContents(n);
+        for (const q of range.getClientRects()) if (q.width && q.right > l + 4 && q.left < r - 4) taken.push([q.top, q.bottom]);
+      }
+      const free = (up: number) => taken.every(([a, b]) => foot - up < a + 3 || foot - up - tall > b - 3);
+      for (let up = 0; foot - up - tall > 60; up += 14) if (free(up)) return up;
+      return 0;
+    };
     const seenAt = performance.now();
     const pos = { x: W * 0.8, y: -200, vx: 0, vy: 0, s: 1 };
     const hand = { x: 0, y: 0, t: -1e9 };
@@ -203,6 +224,12 @@ export default function Guide() {
       cut.x = cutline.x;
       if (Math.abs(cut.v) > 60) cut.way = cut.v < 0 ? 1 : -1;
       const stop = actor ? plan(now) : null;
+      // It stands over the page, so once the page rests it looks for a spot where it covers no words and no buttons.
+      if (stop && !stop.ride) {
+        if (Math.abs(page.v) > 40) restless = now;
+        else if (now - restless > 220 && now - looked > 260) { looked = now; aside = clearOf(stop); }
+        stop.y -= aside;
+      } else aside = 0;
       el.dataset.on = String(!!stop);
       el.dataset.through = String(!!stop && small && /form|contact/.test(stop.key)); // never between a thumb and the form
       if (!stop) { talk.dataset.on = "false"; key = ""; gone = true; return; }

@@ -7,11 +7,11 @@ export default function Remeasure() {
   useEffect(() => {
     void document.fonts.ready.then(() => ScrollTrigger.refresh());
     if (reducedMotion()) return;
-    const pins = [...document.querySelectorAll<HTMLElement>(".pin")];
     // Watched through the section around it: a scene is near while any part of its run is.
-    const io = new IntersectionObserver((all) => all.forEach((e) => { const pin = e.target.querySelector<HTMLElement>(".pin"); if (pin) pin.toggleAttribute("data-far", !e.isIntersecting); }), { rootMargin: "100% 0px" });
-    pins.forEach((p) => io.observe(p.parentElement!));
-    return () => { io.disconnect(); pins.forEach((p) => p.removeAttribute("data-far")); };
+    const scenes = new Map([...document.querySelectorAll<HTMLElement>(".pin, .pull > div, .cans canvas")].map((x) => [x.parentElement!, x]));
+    const io = new IntersectionObserver((all) => all.forEach((e) => scenes.get(e.target as HTMLElement)?.toggleAttribute("data-far", !e.isIntersecting)), { rootMargin: "100% 0px" });
+    scenes.forEach((_, around) => io.observe(around));
+    return () => { io.disconnect(); scenes.forEach((x) => x.removeAttribute("data-far")); };
   }, []);
   return null;
 }

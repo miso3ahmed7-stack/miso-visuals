@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { PROJECT_KINDS } from "@/lib/defaults";
 import { whatsappUrl } from "@/lib/media";
 import type { SiteSettings } from "@/lib/types";
+import Slate from "./Slate";
 import WhatsAppIcon from "./WhatsApp";
 
 const WHEN = ["This month", "In 1 to 3 months", "No fixed date"];
@@ -32,11 +33,14 @@ export default function Brief({ contact, brand }: { contact: SiteSettings["conta
     </fieldset>
   );
   return (
-    <div className="brief" data-rise="">
-      {choice("kind", "What are you making?", PROJECT_KINDS, kind, setKind)}
-      {choice("when", "When do you need it?", WHEN, when, setWhen)}
-      <label className="more"><span>Company, goal, links (optional)</span><textarea rows={2} maxLength={600} value={more} onChange={(e) => setMore(e.target.value)} data-lenis-prevent /></label>
-      <a className="btn btn-lit brief-go" data-magnet="" href={whatsappUrl(contact, text)} target="_blank" rel="noopener noreferrer"><WhatsAppIcon /> Send on WhatsApp</a>
+    <div className="contact-form">
+      <Slate kind={kind} when={when} />
+      <div className="brief" data-ready={!!(kind && when)}>
+        {choice("kind", "What are you making?", PROJECT_KINDS, kind, setKind)}
+        {choice("when", "When do you need it?", WHEN, when, setWhen)}
+        <label className="more"><span>Company, goal, links (optional)</span><textarea rows={2} maxLength={600} value={more} onChange={(e) => setMore(e.target.value)} /></label>
+        <a className="btn btn-lit brief-go" data-magnet="" href={whatsappUrl(contact, text)} target="_blank" rel="noopener noreferrer"><WhatsAppIcon /> Send on WhatsApp</a>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 import { useRef } from "react";
-import { AIR, limits, makeStage, strike, type Light, type Stage } from "./gl";
+import { AIR, limits, strike, type Light } from "./gl";
 import { clamp, gsap, isPhone, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
+import { shared } from "./surface";
 
 const WARM: Light["color"] = [1, 0.8, 0.54], GREEN: Light["color"] = [0.4, 1, 0.72], NEON: Light["color"] = [0.25, 1, 0.58];
 type View = { W: number; H: number; t: number; /** How far the lamps have come on, 0-1. */ on: number; phone: boolean };
@@ -74,16 +75,6 @@ const SETS: Record<string, (v: View) => Set> = {
 /** How much of the studio is seen behind each: little where there is text to read. */
 const HALL: Record<string, number> = { deck: 0.75, team: 0.5, shot: 0.6, finale: 0.42, stand: 0.4 };
 
-/** One drawing surface for all of them, off the page: a phone allows a handful, and these scenes are never more than two at a time. */
-let desk: { canvas: HTMLCanvasElement; gl: Stage } | null | undefined;
-const shared = () => {
-  if (desk === undefined) {
-    const canvas = document.createElement("canvas"), gl = makeStage(canvas, () => { desk = undefined; }, true);
-    desk = gl ? { canvas, gl } : null;
-  }
-  return desk;
-};
-
 /** The light of a scene whose pictures are not on a canvas: lamps with mist in them, circles of light tube, dust. */
 export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The section it belongs to. */ at: string }) {
   const plate = useRef<HTMLCanvasElement>(null);
@@ -107,7 +98,7 @@ export default function Lamps({ set, at }: { set: keyof typeof SETS; /** The sec
         t += wait;
         wait = 0;
         const s = SETS[set]({ W, H, t, on, phone: isPhone() });
-        d.gl.size(W, F);
+        d.gl.size(W, F, "light");
         d.gl.begin(performance.now(), ms);
         if (d.gl.asking) return;
         d.gl.light(s.lights);

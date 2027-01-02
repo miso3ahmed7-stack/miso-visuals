@@ -21,8 +21,9 @@ export default function Process({ steps }: { steps: Listed[] }) {
         const el = root.current!;
         const track = el.querySelector<HTMLElement>(".track")!;
         const clips = [...el.querySelectorAll<HTMLElement>(".clip")];
-        let w = 1, spots: [number, number][] = [], live = false, now = 0;
-        const measure = () => { w = track.scrollWidth; spots = clips.map((c) => [c.offsetLeft, c.offsetWidth]); };
+        const words = clips.map((c) => [...c.querySelectorAll<HTMLElement>("h3, p")]);
+        let w = 1, edge = 0, spots: [number, number][] = [], room: number[] = [], live = false, now = 0;
+        const measure = () => { w = track.scrollWidth; spots = clips.map((c) => [c.offsetLeft, c.offsetWidth]); edge = Math.min(20, innerWidth * 0.03); room = words.map((e) => Math.max(...e.map((q) => { const r = document.createRange(); r.selectNodeContents(q); return r.getBoundingClientRect().width; })) + 2 * parseFloat(getComputedStyle(e[0].parentElement!).paddingLeft) - 16); };
         measure();
         const place = (p: number) => {
           const x = p * w;
@@ -39,6 +40,9 @@ export default function Process({ steps }: { steps: Listed[] }) {
             const up = clamp(1 - Math.abs(d) * 1.6), lift = up * up * (3 - 2 * up);
             c.style.transform = `perspective(1100px) translate3d(0,${(-lift * 8).toFixed(1)}px,${(lift * 46 - far * 210).toFixed(1)}px) rotateX(${(-15 + lift * 5).toFixed(2)}deg) rotateY(${(-Math.sign(d) * far * 46 - d * 7).toFixed(2)}deg)`;
             c.style.setProperty("--k", String(k));
+            // The words keep to the edge of the view for as long as their clip is long.
+            const text = words[i], slip = Math.max(0, Math.min(x - innerWidth / 2 - left + edge, wide - room[i] - 16));
+            text.forEach((e) => { e.style.transform = slip ? `translate3d(${slip.toFixed(1)}px,0,0)` : ""; });
             c.dataset.on = String(k > 0 && k < 1);
           });
         };

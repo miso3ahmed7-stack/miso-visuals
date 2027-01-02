@@ -11,6 +11,10 @@ The studio behind the scenes: `python stage.py takes-wide 100 110 out.png` (also
 
 The last scene: `python sign.py wide bg studio 100 56 out.png` photographs the sign and the stage once for each source of light (`studio`, `wall`, `sign`), the stage (`bg`) apart from the letters (`fg`), upright (`tall`) and wide: twelve renders. `post_sign.py` packs them into `public/set/end-*`. The line it prints goes into `src/components/site/sign.ts`. `brand.ttf` is Anybody at weight 800, width 112.
 
+The film cans of "All projects": `python can.py steel left 1000 110 out.png` and so on, each finish (`steel`, `enamel`, `worn`, and `paper`, the can wrapped in white tape) under each light (`left`, `right`, `top`): twelve renders. `post_can.py` puts them on one sheet, `public/shot/cans.webp`; the page bends the labels round the cans itself.
+
+The slate beside the brief: `slate_ink.py` draws what is printed on it and the digits of its clock, `python slate.py board 1500 120 out.png` and `stick` render it, `post_slate.py` packs it. The desk behind the words about the studio: `python macro.py <wide|tall> 100 50 out.png <far|mid|near>`, six renders with the focus in three places, packed by `post_macro.py` into `public/set/pull-*`.
+
 The guide on phones: `film-guide.js` records the live robot 60 times a second into `raw60/`, `post_guide.py` finds the cleanest loop in each move, packs `public/guide/*.reel` and prints the table that goes into `src/components/site/guide-film.ts`.
 
 The robot itself is `robot/guide-scene.ts` (three.js, not part of the site): bundle it with esbuild for `film-guide.js`.
