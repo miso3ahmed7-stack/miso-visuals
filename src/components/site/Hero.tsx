@@ -3,7 +3,7 @@ import { useRef, type CSSProperties } from "react";
 import type { SiteSettings } from "@/lib/types";
 import { makeClip } from "./clip";
 import { AIR, limits, makeStage, picture, strike, type Box, type Light, type Tex } from "./gl";
-import { asleep, clamp, cutline, damp, gsap, MOTION_OK, ScrollTrigger, tilt, useGSAP, viewHeight } from "./motion";
+import { asleep, clamp, cutline, damp, gsap, MOTION_OK, reels, ScrollTrigger, tilt, useGSAP, viewHeight } from "./motion";
 import { SEAT, type Seat } from "./sign";
 import Intro from "./Intro";
 
@@ -248,7 +248,7 @@ export default function Hero({ s }: { s: SiteSettings }) {
             <p className="hero-sub">{s.hero.subtitle}</p>
             <div className="hero-cta">
               <a className="btn btn-lit" data-magnet="" href="#contact">Start a project</a>
-              <a className="btn" data-magnet="" href="#work">See the work</a>
+              <a className="btn" data-magnet="" href="#work" onClick={(e) => { if (!reels.ready) return; e.preventDefault(); reels.show(0, e.currentTarget.getBoundingClientRect()); }}><svg className="hero-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>Watch the work</a>
             </div>
           </div>
         </div>

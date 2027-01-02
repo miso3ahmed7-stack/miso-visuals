@@ -66,7 +66,7 @@ export default async function Page() {
         <Finale brand={s.brand} line={s.footer.tagline}><a className="btn btn-lit" data-magnet="" href={whatsappUrl(s.contact)} target="_blank" rel="noopener noreferrer">Start a project</a></Finale>
         <Foot s={s} />
       </main>
-      <Screening projects={ordered} raws={Object.fromEntries(comparisons.filter(hasSplit).map((c) => [c.afterVideoUrl, c.beforeVideoUrl]))} />
+      <Screening brand={s.brand} projects={ordered} raws={Object.fromEntries(comparisons.filter(hasSplit).map((c) => [c.afterVideoUrl, c.beforeVideoUrl]))} />
       <Remeasure />
       <Depth />
       <EditMark />

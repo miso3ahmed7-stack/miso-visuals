@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "@/lib/types";
-import { cutsOf, parseVideo } from "@/lib/media";
+import { cutsOf, filmSlug, parseVideo } from "@/lib/media";
 import { drawEdit, FPS, loadEdit, LOOK, type Reel } from "./edit";
 import { clamp, damp, gsap, reducedMotion, reels } from "./motion";
 import Player, { playable } from "./Player";
 
-type Doing = { play: boolean; mute: boolean; raw: boolean; /** The browser would only start it without sound. */ hushed: boolean };
-type Acts = Record<"tap" | "toggle" | "back" | "next" | "raw" | "sound" | "full" | "close", () => void>;
+type Doing = { play: boolean; mute: boolean; raw: boolean; /** The browser would only start it without sound. */ hushed: boolean; copied: boolean };
+type Acts = Record<"tap" | "toggle" | "back" | "next" | "raw" | "sound" | "full" | "share" | "close", () => void>;
 const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
 const code = (f: number) => [f / FPS / 3600, (f / FPS / 60) % 60, (f / FPS) % 60, f % FPS].map(two).join(":");
 const LANES = ["titles", "graphics", "motion", "shots", "sound"] as const;
@@ -18,11 +18,14 @@ const LANES = ["titles", "graphics", "motion", "shots", "sound"] as const;
  * In the hand the film comes forward by itself once it has been left alone, and the next one is a swipe away. Films from
  * YouTube, Vimeo or Instagram keep their own player in the same room.
  */
-export default function Screening({ projects, raws }: { projects: Project[]; /** Raw takes by the address of the finished film. */ raws: Record<string, string> }) {
+export default function Screening({ projects, raws, brand, start, home }: {
+  projects: Project[]; /** Raw takes by the address of the finished film. */ raws: Record<string, string>; brand: string;
+  /** On a film's own page: the one that opens by itself, and where closing leads. */ start?: number; home?: string;
+}) {
   const root = useRef<HTMLDialogElement>(null);
   const act = useRef<Acts | null>(null);
   const [now, setNow] = useState<Project | null>(null);
-  const [is, setIs] = useState<Doing>({ play: false, mute: false, raw: false, hushed: false });
+  const [is, setIs] = useState<Doing>({ play: false, mute: false, raw: false, hushed: false, copied: false });
   const list = projects.filter(playable);
   const key = list.map((p) => p.id + p.videoUrl).join("|");
 
@@ -37,7 +40,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
     let T = 0, frames = 900, age = 0, px = 1, W = 1, sharp = 1, hand = true, was = "", beat = 0;
     /** The timeline leads the film while it is dragged, glides on, or runs to a place that was pressed. */
     let grab: { x: number; t: number; far: number; at: number } | null = null, lead = false, speed = 0, to: number | null = null, resume = false;
-    let rawOn = false, cut = 0, hold = 50, near = false, idle = 0, rolling = false, moved = false;
+    let rawOn = false, cut = 0, hold = 50, near = false, idle = 0, rolling = false, moved = false, told = false;
     let place = { x: 0, y: 0, s: 1 }, cover_: ReturnType<typeof setTimeout>;
     const tell = (x: Partial<Doing>) => setIs((q) => ({ ...q, ...x }));
     const look = () => LOOK[hand || el.clientHeight < 560 ? "hand" : "desk"];
@@ -51,6 +54,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       const w = el.clientWidth, h = el.clientHeight;
       hand = w < h * 0.8;
       el.dataset.hand = String(hand);
+      el.dataset.low = String(h < 560);
       const L = look(), d = (sharp = Math.min(devicePixelRatio || 1, 2.5));
       strip.style.height = `${L.total}px`;
       W = strip.clientWidth;
@@ -97,6 +101,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       reels.played = 0;
       reels.seen.add(reels.open);
       document.querySelectorAll(".rail button")[reels.open]?.setAttribute("data-seen", "true");
+      if (home) history.replaceState(null, "", `/film/${filmSlug(p)}`);
       if (src?.kind !== "file") return drop(v);
       shot(cover, p);
       cover.style.opacity = "1";
@@ -106,6 +111,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       void loadEdit(cutsOf(p.videoUrl)).then((x) => {
         if (cur !== p || !live) return;
         reel = x;
+        el.dataset.plain = String(!x);
         if (x) frames = x.edit.frames;
         age = 0;
         measure();
@@ -153,6 +159,17 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       else room.requestFullscreen?.().catch(() => {});
       if (hand) { near = true; put(); }
     };
+    /** Phones hand the address to whatever the visitor sends things with; elsewhere it is copied. */
+    const share = async () => {
+      if (!cur) return;
+      const url = `${location.origin}/film/${filmSlug(cur)}`;
+      try {
+        if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: `${cur.title} | ${brand}`, url });
+        await navigator.clipboard.writeText(url);
+        tell({ copied: true });
+        setTimeout(() => tell({ copied: false }), 2000);
+      } catch {}
+    };
     const close = () => {
       if (!live || "out" in el.dataset) return;
       if (reducedMotion()) return el.close();
@@ -174,8 +191,10 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       setNow(null);
       tell({ raw: false, hushed: false });
       if (document.fullscreenElement) void document.exitFullscreen();
+      if (home) location.assign(home);
     };
-    act.current = { tap: () => { if (moved) return void (moved = false); if (hand && near) { near = false; idle = 0; put(); } else toggle(); }, toggle, back: () => go(-1), next: () => go(1), raw, sound, full, close };
+    act.current = { tap: () => { if (moved) return void (moved = false); if (hand && near) { near = false; idle = 0; put(); } else toggle(); }, toggle, back: () => go(-1), next: () => go(1), raw, sound, full, share: () => void share(), close };
+    reels.ready = playable(projects[0] ?? { videoUrl: "", instagramUrl: "" });
     reels.show = (k, from) => {
       const p = projects[k];
       if (!p || !playable(p)) return;
@@ -273,7 +292,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
       T = clamp(T, 0, frames - 1);
       reels.played = T / frames;
       reels.pace = running || lead ? px * FPS : 0;
-      if (hand && !near && running && !lead && !rawOn && !reducedMotion()) { idle += dt; if (idle > 4.2) { near = true; put(); } }
+      if (hand && !near && running && !lead && !rawOn && !reducedMotion()) { idle += dt; if (idle > 4.2) { near = true; put(); if (!told && files.length > 1) { told = true; el.dataset.hint = ""; setTimeout(() => { delete el.dataset.hint; }, 3600); } } }
       // The raw take keeps in step
       if (rawOn || cut > 0) {
         const ready = r.readyState > 1 && !r.seeking;
@@ -320,10 +339,12 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
     ] as [EventTarget, string, (e: never) => void][];
     on.forEach(([t, k, f]) => t.addEventListener(k, f as EventListener));
     gsap.ticker.add(tick);
+    if (start !== undefined) reels.show(start);
     return () => {
       on.forEach(([t, k, f]) => t.removeEventListener(k, f as EventListener));
       gsap.ticker.remove(tick);
       reels.show = () => {};
+      reels.ready = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -352,6 +373,7 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
           <input className="sc-split" type="range" min={3} max={97} defaultValue={50} aria-label="Raw take on the left, finished edit on the right" disabled={!is.raw} />
           {is.hushed && <button type="button" className="btn btn-lit sc-hush" onClick={() => go.current?.sound()}>Turn the sound on</button>}
           <i className="sc-thin" aria-hidden="true" />
+          <span className="sc-hint" aria-hidden="true">Swipe up for the next video</span>
         </div>
         <div className="sc-side">
           <div className="sc-words" aria-live="polite">
@@ -370,9 +392,10 @@ export default function Screening({ projects, raws }: { projects: Project[]; /**
           <div className="sc-bar">
             <button type="button" className="sc-tool sc-play" aria-label={is.play ? "Pause" : "Play"} onClick={() => go.current?.toggle()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={is.play ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"} /></svg></button>
             <span className="sc-tc sc-clock" aria-hidden="true">00:00:00:00</span>
-            {now && raws[now.videoUrl] && <button type="button" className="sc-tool" aria-pressed={is.raw} onClick={() => go.current?.raw()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h1.6v16H13zM17 4h3v2.4h-3zM17 8.5h3v2.4h-3zM17 13h3v2.4h-3zM17 17.6h3V20h-3z" /></svg>Raw take</button>}
-            <button type="button" className="sc-tool" aria-pressed={!is.mute} onClick={() => go.current?.sound()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={is.mute ? "M4 9v6h4l5 4.5v-15L8 9zM16 9.2l5 5.6M21 9.2l-5 5.6" : "M4 9v6h4l5 4.5v-15L8 9zM16 9c1.6 1.6 1.6 4.4 0 6M18.6 6.4c3.2 3.2 3.2 8 0 11.2"} /></svg>Sound</button>
+            {now && raws[now.videoUrl] && <button type="button" className="sc-tool sc-raw" aria-pressed={is.raw} onClick={() => go.current?.raw()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM13 4h1.6v16H13zM17 4h3v2.4h-3zM17 8.5h3v2.4h-3zM17 13h3v2.4h-3zM17 17.6h3V20h-3z" /></svg>Raw take</button>}
+            <button type="button" className="sc-tool" aria-pressed={!is.mute} onClick={() => go.current?.sound()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={is.mute ? "M4 9v6h4l5 4.5v-15L8 9zM16 9.2l5 5.6M21 9.2l-5 5.6" : "M4 9v6h4l5 4.5v-15L8 9zM16 9c1.6 1.6 1.6 4.4 0 6M18.6 6.4c3.2 3.2 3.2 8 0 11.2"} /></svg><span>Sound</span></button>
             <button type="button" className="sc-tool sc-full" aria-label="Full screen" onClick={() => go.current?.full()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg><span>Full screen</span></button>
+            <button type="button" className="sc-tool sc-share" aria-label="Share this video" onClick={() => go.current?.share()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2" /></svg><span>Share</span>{is.copied && <b role="status">Link copied</b>}</button>
             {i > 0 && <button type="button" className="sc-tool sc-back" aria-label="Previous video" onClick={() => go.current?.back()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
             {i >= 0 && i < list.length - 1 && <button type="button" className="sc-tool sc-next" onClick={() => go.current?.next()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>Next video</button>}
           </div>

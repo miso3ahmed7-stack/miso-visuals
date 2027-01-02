@@ -84,6 +84,8 @@ export const reels = {
   go: (() => {}) as (i: number) => void,
   /** `from`: where on the screen the press was, so the film can grow out of it. */
   show: (() => {}) as (i: number, from?: { left: number; top: number; width: number; height: number }) => void,
+  /** There is a player, and at least one film to show. */
+  ready: false,
   /** Pixels a second at which the playhead of the open film passes its timeline. */
   pace: 0,
   /** The player stands in front of everything: no scene behind it has to be drawn. */

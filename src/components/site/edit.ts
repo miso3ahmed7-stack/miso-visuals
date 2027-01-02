@@ -2,7 +2,7 @@ import { clamp } from "./motion";
 
 /** From which frame to which frame, and what it is. */
 export type Mark = [from: number, to: number, name: string];
-/** The timeline of a finished film, read off the film itself against its raw take (blender/README.md says how). Frames count 30 to a second. */
+/** The timeline of a finished film, read off the film itself against its raw take (tools/cuts says how). Frames count 30 to a second. */
 export type Edit = {
   frames: number; cuts: number[]; /** Cuts that are made through a flash. */ flash: number[];
   titles: Mark[]; graphics: Mark[]; motion: Mark[];

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseInstagram, parseVideo } from "@/lib/media";
 
 export type Playable = { videoUrl: string; instagramUrl: string; posterUrl: string; title: string };
-export const playable = (p: Pick<Playable, "videoUrl" | "instagramUrl">) => !!parseVideo(p.videoUrl) || !!parseInstagram(p.instagramUrl);
+export { playable } from "@/lib/media";
 
 /** Real video files and YouTube/Vimeo play directly; Instagram only through its official embed. */
 export default function Player({ item, onEnded, onProgress }: { item: Playable; onEnded?: () => void; onProgress?: (k: number) => void }) {

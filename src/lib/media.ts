@@ -60,3 +60,8 @@ export const pairOf = (after: string) => { const m = after.match(/^(\/videos\/[\
 
 /** The name under which the timeline of a built-in edit is kept (public/cuts). */
 export const cutsOf = (after: string) => after.match(/^\/videos\/([\w-]+)-after\.mp4$/)?.[1] ?? null;
+
+export const playable = (p: { videoUrl: string; instagramUrl: string }) => !!parseVideo(p.videoUrl) || !!parseInstagram(p.instagramUrl);
+
+/** The name of a film's own page: /film/<slug>. */
+export const filmSlug = (p: { id: string; title: string }) => p.title.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || p.id;
