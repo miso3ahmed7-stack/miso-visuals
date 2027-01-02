@@ -607,6 +607,9 @@ html[data-js]:not([data-motion="off"]) .count:not([data-in]) .reel-d i { transfo
 }
 /* Phones on their side */
 @media (max-width: 950px) and (max-height: 480px) {
+  .finale-copy { bottom: 12px; gap: 10px; }
+  .finale-copy p { font-size: 1rem; }
+  .finale-copy .btn { min-height: 44px; font-size: 1rem; }
   .takes { --mh: 76svh; --top: 74px; }
   .takes h2 { font-size: 1.5rem; }
   .takes .picker { top: calc(var(--top) + 30px); right: auto; width: 34vw; }

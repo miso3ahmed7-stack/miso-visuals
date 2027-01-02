@@ -115,31 +115,25 @@ void main(){int n=int(k.x),i=gl_VertexID%(n*n),ch=gl_VertexID/(n*n);vec2 p=(vec2
  vec2 s=at.xy+vec2((p.x+float(ch)-1.5)*.315,.5-v)*at.zw;c=(ch==0?vec3(1.,.22,.2):ch==1?vec3(.2,1.,.45):vec3(.25,.45,1.))*k.y;gl_PointSize=k.z;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
 const SCOPEF = `#version 300 es
 precision mediump float;in vec3 c;out vec4 o;void main(){o=vec4(c,0.);}`;
-/* The name made of frames: hundreds of whole pictures in flight, each ending as one tile of a letter, cut to its shape. */
-const MOSV = `#version 300 es
-in vec2 p;in vec4 cell;uniform vec2 res,name,pile;uniform vec4 at,k;out vec2 uv,m;out float e,near;out vec2 q_;
-float h(float n){return fract(sin(n*127.1)*43758.5453);}
-void main(){float s=cell.z,r=h(s*91.7),r2=h(s*37.3),late=mix(cell.x,s,.55);
- e=clamp((k.x*1.75-late*.75),0.,1.);e=e*e*(3.-2.*e);float o=1.-e;
- vec2 tile=at.zw/name,T=(cell.xy-.5)*at.zw;
- float a=s*80.+k.y*.05+o*o*1.9*(r-.35),R=(.32+.95*r2)*max(res.x,res.y)*.72;
- vec3 from=vec3(cos(a)*R,sin(a)*R*.8,mix(-3400.,-500.,r)+k.x*900.);
- vec3 c=mix(from,vec3(T,0.),e);c.z+=sin(e*3.14159)*(240.+260.*r2);c.xy+=sin(k.y*vec2(.5,.7)+s*50.)*14.*o;
- vec2 card=vec2(.5625,1.)*k.z,size=mix(card,tile*1.012,e*e);vec2 q=(p-.5)*size;
- float ry=o*(r-.5)*5.5,rz=o*(r2-.5)*1.8,rx=o*(s-.5)*3.;
- q=vec2(q.x*cos(rz)-q.y*sin(rz),q.x*sin(rz)+q.y*cos(rz));vec3 w=vec3(q.x*cos(ry),q.y*cos(rx),-q.x*sin(ry)+q.y*sin(rx));c+=w;
- float P=1300.,d=(P-c.z)/P;vec2 v=at.xy*d+c.xy;if(k.w>0.)v.y=2.*k.w*d-v.y;
- q_=p;m=cell.xy+(p-.5)/name;near=clamp(1.3+c.z/2600.,.1,1.);
- // its own whole picture at first, its part of the letter's picture in the end
- vec2 part=vec2(fract(m.x*pile.x),m.y);uv=(vec2(mod(cell.w,4.),floor(cell.w/4.))+mix(p,vec2(mod(cell.x*pile.x,1.)+(p.x-.5)*pile.x/name.x,mix(.14,.86,m.y)),e)*vec2(.985)+.0075)/4.;
- gl_Position=c.z>P*.92?vec4(2.,2.,2.,1.):vec4(v.x*2./res.x-d,d-v.y*2./res.y,0.,d);}`;
-const MOSF = `#version 300 es
-precision highp float;in vec2 uv,m,q_;in float e,near;out vec4 o;uniform sampler2D A,B;uniform vec4 f;
-void main(){vec4 ink=texture(B,m);float a=mix(1.,ink.a,smoothstep(.82,1.,e));if(a<.01)discard;vec3 c=texture(A,uv).rgb*near*mix(1.,1.14,e);
- vec2 b=abs(q_-.5);c+=(1.-e)*.22*step(.485,max(b.x,b.y));
- float lit=smoothstep(f.x+.004,f.x-.004,m.x)*step(.001,f.x),hot=exp(-abs(m.x-f.x)*26.)*step(.001,f.x)*step(f.x,1.05);
- c=mix(c,ink.rgb/max(ink.a,.01),lit*f.y)+vec3(.15,1.,.5)*hot*.9;
- if(f.z>0.)a*=f.z*max(0.,1.-(1.-m.y)*2.2);o=vec4(c*a,a);}`;
+/* A picture of the set photographed once for each source of light; here the lights are mixed again. Every letter of the sign has its own level. */
+const SETV = `#version 300 es
+in vec2 p;out vec2 uv;uniform vec2 res;uniform vec4 at,crop;
+void main(){uv=p;vec2 s=at.xy+(crop.xy+p*crop.zw-.5)*at.zw;uv=crop.xy+p*crop.zw;gl_Position=vec4(s.x*2./res.x-1.,1.-s.y*2./res.y,0.,1.);}`;
+const SETF = `#version 300 es
+precision highp float;in vec2 uv;out vec4 o;uniform sampler2D A,B,C,T;uniform vec4 crop,k,m;uniform vec4 spot[12];uniform float lv[12],av;
+void main(){vec2 q=(uv-crop.xy)/crop.zw;vec4 a=texture(A,q);float w=texture(B,q).r,s=texture(C,q).r;
+ // k: studio, wall, opacity, whether this layer is the letters; m: top of the floor, row stretch, hint of tint
+ // which letter lights this point: only worth asking where the sign's light falls, and below the screens
+ float L=av,gr=0.;if(s>.02&&uv.y>m.x-.02&&av>.002){float sum=1e-6,sl=0.,g=0.;for(int i=0;i<12;i++){vec2 d=(uv-spot[i].xy)/vec2(spot[i].z*.62,spot[i].w*m.y);float e=exp(-min(dot(d,d),60.));sum+=e;sl+=e*lv[i];if(i==int(m.z))g=e;}
+ L=sl/sum;gr=smoothstep(.3,.7,g/sum);}
+ vec3 on=mix(vec3(1.,.985,.955),vec3(.12,1.,.45),gr)*mix(1.,1.25,gr);
+ vec3 t=texture(T,vec2(.5+(uv.x-.5)*.8,.45)).rgb*m.w+vec3(.1);
+ // through the panes of the wall the films show; the plate only adds the light in the air there
+ float pane=k.w>.5?0.:smoothstep(.5,.6,w)*step(uv.y,m.x);
+ float wf=k.w>.5?w:pow(w,1.7)*1.25,sf=k.w>.5?min(1.,s*1.14):pow(s,1.3);
+ vec3 c=a.rgb*k.x;c=1.-(1.-c)*(1.-clamp(t*wf*k.y*(1.-pane),0.,1.));c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(on*sf*L,0.,1.));
+ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.*step(.004,c.g);
+ o=vec4(c*k.z,(k.w>.5?a.a:1.-pane)*k.z);}`;
 const DUSTF = `#version 300 es
 precision mediump float;in vec4 c;in float soft;out vec4 o;uniform float cut;
 void main(){if(gl_FragCoord.x<cut)discard;float r=length(gl_PointCoord-.5)*2.;float a=mix(exp(-r*r*4.5),smoothstep(1.,.82,r)*(.55+.45*r),soft);o=vec4(c.rgb*c.a*a,0.);}`;
@@ -185,7 +179,7 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
   /** The program, null if it failed, undefined while it is still being compiled. */
   const built = (x: WebGLProgram) => (later && !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR) ? undefined : gl.getProgramParameter(x, gl.LINK_STATUS) ? x : null);
   const first = start(VERT, LOOK), job = { air: start(AIRV, AIRF), dust: start(DUSTV, DUSTF), sip: start(VERTSIP, SIPF), out: start(AIRV, SPILLF), pour: start(VERTSIP, POURF) };
-  let mos: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; set: WebGLVertexArrayObject; n: number } | null | undefined;
+  let set_: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } | null | undefined;
   let scope: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; none: WebGLVertexArrayObject } | null | undefined;
   const pr = gl.getProgramParameter(first, gl.LINK_STATUS) ? first : null;
   if (!pr) return null;
@@ -409,41 +403,37 @@ export function makeStage(canvas: HTMLCanvasElement, lost: () => void, soft = fa
       gl.bindVertexArray(null);
       gl.useProgram(pr);
     },
-    /** The tiles of a name: for each, where it ends up (0-1 across and down), a seed, and its picture in the sheet. */
-    tiles(data: Float32Array) {
-      if (!mos) { const p = start(MOSV, MOSF); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { mos = null; return; } mos = { p, u: names(p, ["res", "name", "pile", "at", "k", "f", "A", "B"]), set: gl.createVertexArray()!, n: 0 }; }
-      gl.bindVertexArray(mos.set);
-      const a = gl.getAttribLocation(mos.p, "p"), b = gl.getAttribLocation(mos.p, "cell");
-      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-      gl.enableVertexAttribArray(a);
-      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(b);
-      gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 0, 0);
-      gl.vertexAttribDivisor(b, 1);
-      gl.bindVertexArray(null);
-      mos.n = data.length / 4;
-    },
-    /** `k`: 0 in flight, 1 in place. `cut`: how far across the name the playhead is; what it has passed turns to light. `floor`: draw the reflection in it. */
-    name(q: { sheet: Tex; mask: Tex; x: number; y: number; w: number; h: number; grid: [number, number]; pile: number; card: number; k: number; cut: number; glow: number; floor?: number; mirror?: number }) {
-      if (dead || !mos || !q.sheet.w || !q.mask.w) return;
-      gl.useProgram(mos.p);
-      gl.bindVertexArray(mos.set);
+    /** A picture of one source of light: only how bright it is, in a quarter of the memory. */
+    mono(x: Tex, src: ImageBitmap) {
+      if (dead) return;
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, q.sheet.t);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, q.mask.t);
-      gl.uniform1i(mos.u.A, 0);
-      gl.uniform1i(mos.u.B, 1);
-      gl.uniform2f(mos.u.res, W, H);
-      gl.uniform2f(mos.u.name, ...q.grid);
-      gl.uniform2f(mos.u.pile, q.pile, 1);
-      gl.uniform4f(mos.u.at, q.x, q.y, q.w, q.h);
-      gl.uniform4f(mos.u.k, q.k, (now_ / 1000) % 3000, q.card, q.floor ?? 0);
-      gl.uniform4f(mos.u.f, q.cut, q.glow, q.mirror ?? 0, 0);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mos.n);
-      gl.bindVertexArray(null);
+      gl.bindTexture(gl.TEXTURE_2D, x.t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, src);
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      x.w = src.width;
+      x.h = src.height;
+    },
+    /** One layer of the photographed set with its lights as they are now. `crop` is the part of the frame the pictures hold. */
+    lit(q: { studio: Tex; wall: Tex; sign: Tex; letters?: boolean; x: number; y: number; w: number; h: number; crop: Box; level: [studio: number, wall: number]; alpha?: number; spots: Float32Array; on: Float32Array; green: number; floor: number }) {
+      if (dead || !q.studio.w || !q.wall.w || !q.sign.w) return;
+      if (set_ === undefined) { const p = start(SETV, SETF); set_ = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, u: names(p, ["res", "at", "crop", "k", "m", "spot", "lv", "av", "A", "B", "C", "T"]) } : null; }
+      if (!set_) return;
+      const u_ = set_.u;
+      gl.useProgram(set_.p);
+      [q.studio.t, q.wall.t, q.sign.t, spill ? spill.tex : q.wall.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+      gl.uniform1i(u_.A, 0);
+      gl.uniform1i(u_.B, 1);
+      gl.uniform1i(u_.C, 2);
+      gl.uniform1i(u_.T, 3);
+      gl.uniform2f(u_.res, W, H);
+      gl.uniform4f(u_.at, q.x, q.y, q.w, q.h);
+      gl.uniform4f(u_.crop, ...q.crop);
+      gl.uniform4f(u_.k, q.level[0], q.level[1], q.alpha ?? 1, q.letters ? 1 : 0);
+      gl.uniform4f(u_.m, q.floor, q.letters ? 0.5 : 2.4, q.green, 1.9);
+      gl.uniform4fv(u_.spot, q.spots);
+      gl.uniform1fv(u_.lv, q.on);
+      gl.uniform1f(u_.av, q.on.reduce((a, b) => a + b, 0) / q.on.length);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.useProgram(pr);
     },
     /** Measures the picture in `tex` and draws the result: `n` by `n` samples for each colour. */

@@ -9,6 +9,8 @@ The opening: `python room.py tall fin bg` and so on render the cutting room twic
 
 The studio behind the scenes: `python stage.py takes-wide 100 110 out.png` (also `takes-tall`, `hall-*`, `work-*`) renders it in the perspective of the scene that stands in it, and `post_stage.py` writes `public/set`. Distances and sizes are in halves of the front screen's height and must match `src/components/site/set.ts`.
 
+The last scene: `python sign.py wide bg studio 100 56 out.png` photographs the sign and the stage once for each source of light (`studio`, `wall`, `sign`), the stage (`bg`) apart from the letters (`fg`), upright (`tall`) and wide: twelve renders. `post_sign.py` packs them into `public/set/end-*`. The line it prints goes into `src/components/site/sign.ts`. `brand.ttf` is Anybody at weight 800, width 112.
+
 The guide on phones: `film-guide.js` records the live robot 60 times a second into `raw60/`, `post_guide.py` finds the cleanest loop in each move, packs `public/guide/*.reel` and prints the table that goes into `src/components/site/guide-film.ts`.
 
 The robot itself is `robot/guide-scene.ts` (three.js, not part of the site): bundle it with esbuild for `film-guide.js`.

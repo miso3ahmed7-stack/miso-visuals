@@ -1,106 +1,116 @@
 "use client";
 import { useRef, type ReactNode } from "react";
-import { AIR, makeStage, picture, strike, type Light, type Stage, type Tex } from "./gl";
+import { makeClip, type Clip } from "./clip";
+import { AIR, makeStage, picture, strike, tube, type Box, type Light, type Stage, type Tex } from "./gl";
 import { clamp, damp, gsap, MOTION_OK, ScrollTrigger, useGSAP, viewHeight, whenIdle } from "./motion";
-import { backdrop, type Backdrop } from "./set";
+import { SIGN, type Sign } from "./sign";
 
-const ease = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x); };
+const ease = (k: number) => { const x = clamp(k); return x * x * x * (x * (x * 6 - 15) + 10); };
 const NEON: Light["color"] = [0.25, 1, 0.58], WARM: Light["color"] = [1, 0.8, 0.54], GREEN: Light["color"] = [0.4, 1, 0.72];
+/** What the other screens show: no two the same at once, neighbours never alike. Places in public/set/reel.webp. */
+const WALL = [[10, 3, 8], [0, 7], [6, 11, 5], [2, 14], [13, 4, 1], [15, 12, 9]];
+/** Where things happen on the way down, 0-1: the camera is back, the house goes dark, the letters are struck between these two, the studio answers. */
+const CUE = { back: 0.47, dark: 0.5, first: 0.57, last: 0.77, all: 0.81, say: 0.86 };
 
 /**
- * The last scene. Hundreds of frames of the work fly in and become the name, each letter a window on one reel; the
- * playhead runs across and turns it to light, and the studio comes on behind it. Scrolling back takes it apart again.
+ * The last scene, the opening in reverse. It begins inside one of the films; the camera pulls back out of the screen, past
+ * a wall of them, until the name stands in front: a real sign, photographed in Blender once for each source of light
+ * (blender/sign.py). The house goes dark, the playhead strikes the letters one by one, and the studio comes up behind them.
  */
 export default function Finale({ brand, line, children }: { brand: string; line: string; /** What is said, and can be pressed, once the name stands. */ children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
+  // The sign spells this name; under any other the scene stays plain type.
+  const signed = brand === "MISO_VISUALS";
   useGSAP(
     () => {
+      if (!signed) return;
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const el = root.current!, run = el.querySelector<HTMLElement>(".finale-run")!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = el.querySelector<HTMLCanvasElement>(".stage")!, copy = el.querySelector<HTMLElement>(".finale-copy")!, title = el.querySelector<HTMLElement>("h2")!;
-        let gl: Stage | null = null, studio: Backdrop | null = null, sheet: Tex | null = null, mask: Tex | null = null, live = false, gone = false, asked = false, at = 0, t = 0, made = "", told = -1;
-        const size = { W: 1, H: 1, w: 1, h: 1, x: 0, y: 0, grid: [1, 1] as [number, number], pile: 1, phone: false }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-        /** Sets the name in its own typeface, and lays a tile on every part of the picture that has ink. */
-        const compose = () => {
-          const W = pin.clientWidth, H = viewHeight(), phone = W < 861 && H > W, lines = phone && brand.includes("_") ? [`${brand.split("_")[0]}_`, brand.split("_").slice(1).join("_")] : [brand];
-          const key = `${W}x${Math.round(H / 60)}`;
-          Object.assign(size, { W, H, phone });
+        const el = root.current!, run = el.querySelector<HTMLElement>(".finale-run")!, pin = el.querySelector<HTMLElement>(".pin")!, canvas = el.querySelector<HTMLCanvasElement>(".stage")!, copy = el.querySelector<HTMLElement>(".finale-copy")!;
+        let gl: Stage | null = null, sheet: Tex | null = null, clip: Clip | null = null, parts: Record<string, Tex> = {}, live = false, gone = false, asked = false, got = 0, at = 0, t = 0, told = -1, full = 0;
+        let sign: Sign = SIGN.wide, tall = false;
+        const size = { W: 1, H: 1, view: 1, w: 1, h: 1, top: 0, k: 1, walk: 0 }, mouse = { x: 0, y: 0, tx: 0, ty: 0 }, hit = new Float32Array(12), on = new Float32Array(12);
+        const measure = () => {
+          const W = pin.clientWidth, H = pin.clientHeight, view = viewHeight(), w = Math.max(W, (H * sign.W) / sign.H), h = (w * sign.H) / sign.W, k = w / sign.W;
+          // The name keeps its place in the view whatever is cropped.
+          const top = clamp(view * (tall ? 0.45 : 0.56) - h * (tall ? 0.535 : 0.6), H - h, 0);
+          const seen = (sign.sh * k * sign.D) / (sign.D + sign.SY), need = Math.max((H * 1.05) / seen, tall ? (W * 1.04) / (seen * 0.5625) : 0);
+          Object.assign(size, { W, H, view, w, h, top, k, walk: (sign.D + sign.SY) * (1 - 1 / need) });
           gl?.size();
-          if (!gl || !mask || key === made) return;
-          made = key;
-          const plate = document.createElement("canvas"), c = plate.getContext("2d")!, face = getComputedStyle(title).fontFamily, px = 300, font = `800 ${px}px ${face}`;
-          c.font = font;
-          const wide = Math.max(...lines.map((l) => c.measureText(l).width)), lead = px * (lines.length > 1 ? 0.93 : 0.8), pad = 6;
-          plate.width = Math.min(2400, Math.ceil(wide + pad * 2));
-          plate.height = Math.ceil(lead * lines.length + px * 0.06);
-          const f = (plate.width - pad * 2) / wide;
-          lines.forEach((l, i) => {
-            c.setTransform(f, 0, 0, 1, pad, 0);
-            c.font = font;
-            // The line under the name is the site's green; the rest is light.
-            let x = 0;
-            for (const part of l.split(/(_)/)) { c.fillStyle = part === "_" ? "#1fff7a" : "#f2fff8"; c.fillText(part, x, lead * i + px * 0.735); x += c.measureText(part).width; }
-          });
-          const w = phone ? W * 0.9 : Math.min(W * 0.84, H * 1.9), h = (w * plate.height) / plate.width, tile = phone ? 11 : Math.max(13, w / 92), nx = Math.round(w / tile), ny = Math.max(4, Math.round(h / (tile * 1.15)));
-          const ink = c.getImageData(0, 0, plate.width, plate.height).data, out: number[][] = [], pile = phone ? 7 : 12;
-          for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-            let hit = false;
-            for (let b = 0; b <= 4 && !hit; b++) for (let a = 0; a <= 4 && !hit; a++) hit = ink[(Math.min(plate.height - 1, Math.floor(((j + b / 4) / ny) * plate.height)) * plate.width + Math.min(plate.width - 1, Math.floor(((i + a / 4) / nx) * plate.width))) * 4 + 3] > 20;
-            if (!hit) continue;
-            const s = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1, row = lines.length > 1 && j >= ny / 2 ? 7 : 0;
-            out.push([(i + 0.5) / nx, (j + 0.5) / ny, s, (Math.floor(((i + 0.5) / nx) * pile) + row) % 16]);
-          }
-          // The far ones first, so those in front cover them.
-          const deep = (s: number) => { const x = Math.sin(s * 91.7 * 127.1) * 43758.5453; return x - Math.floor(x); };
-          out.sort((a, b) => deep(a[2]) - deep(b[2]));
-          gl.tiles(new Float32Array(out.flat()));
-          gl.fill(mask, plate, plate.width, plate.height);
-          Object.assign(size, { w, h, x: W / 2, y: H * (phone ? 0.4 : 0.43), grid: [nx, ny], pile });
         };
         const build = () => {
           if (asked || gone) return;
           asked = true;
+          tall = innerWidth / innerHeight < 0.8;
+          sign = SIGN[tall ? "tall" : "wide"];
           gl = makeStage(canvas, () => { gl = null; delete el.dataset.gl; });
           if (!gl) return;
-          sheet = gl.tex();
-          mask = gl.tex();
-          studio = backdrop(gl, "hall");
-          const to = sheet;
-          picture("/set/reel.webp").then((b) => { if (gl?.alive) gl.fill(to, b, b.width, b.height); b.close(); }).catch(() => {});
-          void document.fonts.ready.then(() => { if (gone || !gl) return; compose(); el.dataset.gl = ""; });
+          measure();
+          const load = (name: string, src: string, put: (x: Tex, b: ImageBitmap) => void) => { const x = (parts[name] = gl!.tex()); picture(src).then((b) => { if (gl?.alive) put(x, b); b.close(); if (++got === 7) el.dataset.gl = ""; }).catch(() => {}); };
+          for (const layer of ["bg", "fg"]) for (const light of ["", "-wall", "-sign"]) load(layer + light, `/set/end-${tall ? "tall" : "wide"}-${layer}${light}.webp`, (x, b) => (light ? gl!.mono(x, b) : gl!.fill(x, b, b.width, b.height)));
+          load("sheet", "/set/reel.webp", (x, b) => gl!.fill(x, b, b.width, b.height));
+          sheet = parts.sheet;
+          clip = makeClip(gl, pin, { film: "/videos/shoulders-pair.mp4", still: "/videos/shoulders-pair.webp", pair: true }, () => {});
         };
-        const paint = (ms: number) => {
-          if (!gl || !sheet || !mask || !made) return;
-          const now = performance.now(), { W, H, w, h, grid, pile, phone } = size, x = size.x + mouse.x * 10, y = size.y + mouse.y * 7;
-          const k = clamp((at + 0.1) / 0.68), cut = clamp((at - 0.6) / 0.2) * 1.12, lit = clamp((at - 0.7) / 0.16), floor = y + h / 2 + (phone ? 10 : 16), flash = Math.exp(-(((at - 0.8) / 0.035) ** 2));
-          const sway = Math.sin(t * 0.31) * 0.06, span = Math.max(w, H * 0.8);
-          gl.begin(now, ms, { lights: [
-            ...[-0.56, -0.2, 0.2, 0.56].map((a, i): Light => ({ kind: "beam", x: W / 2 + a * W * (phone ? 1.1 : 0.85), y: -H * 0.07, w: H * 0.5, h: H * 1.25, turn: a * -0.9 + sway * (i % 2 ? 1 : -1), color: i % 3 ? GREEN : WARM, power: AIR.beam * 1.15 * strike(lit, i, 4) })),
-            { kind: "pool", x, y, w: w * 1.5, h: h * (phone ? 2.6 : 4.4), color: [0.2, 0.9, 0.52], power: 0.3 * lit + 0.5 * flash },
-            { kind: "pool", x: W / 2, y: floor + H * 0.07, w: span * 1.7, h: H * 0.34, color: [0.3, 1, 0.64], power: AIR.pool * (0.6 * lit + flash) },
-          ] });
-          studio?.draw(W / 2 - mouse.x * 16, H * 0.46, H * (phone ? 0.5 : 0.62), strike(lit, 1, 3) * 0.95 + flash * 0.2, phone ? 1.1 : 1.3);
+        const paint = (ms: number, dt: number) => {
+          if (!gl || !clip || got < 7 || !sheet) return;
+          const now = performance.now(), { W, H, view, w, h, top, k } = size, e = 1 - ease((at - 0.02) / (CUE.back - 0.02)), walk = size.walk * e, eyeX = W / 2;
+          // While it is close, the camera looks at the middle of the screen it is coming out of.
+          const far = sign.D + sign.SY, s0 = far / (far - walk), mid = (sign.screens[sign.screens.length >> 1][2] - sign.zc) * k * (sign.D / far), rest = top + sign.eye * h, eyeY = rest + (H / 2 - (rest - mid * s0)) * e;
+          const sx = mouse.x * W * 0.008, sy = mouse.y * H * 0.006;
+          // The letters are struck by the clock, not by the wheel: once the playhead has passed one it comes on as a lamp does.
+          const head = clamp((at - CUE.first) / (CUE.last - CUE.first)), lights = new Float32Array(12);
+          sign.letters.forEach((l, i) => {
+            const go = at > CUE.first && head >= l[0] - l[2] * 0.5;
+            hit[i] = go ? hit[i] + dt : 0;
+            lights[i] = on[i] = damp(on[i], go ? strike(clamp(hit[i] / 0.62), 0, 0) : 0, 40, dt);
+          });
+          full = at > CUE.all ? full + dt : 0;
+          const studio = strike(clamp(full / 1.3), 1, 2) * (0.96 + Math.sin(t * 1.7) * 0.02), flash = full > 0 ? Math.exp(-full * 3.4) : 0;
+          if (full > 1.2) lights[sign.green] = (t % 1.16) < 0.68 ? 1 : 0.16; // the cursor goes on blinking: the next edit can start
+          const dark = clamp((at - CUE.back) / (CUE.dark - CUE.back)), wall = (1 - 0.95 * dark) * (1 - clamp(full)) + 0.62 * clamp(full / 0.9);
+          const box = clip.boxes(9 / 16)[1], base = top + sign.floor * h, span = sign.span;
+          gl.begin(now, ms, {
+            lights: [
+              ...[-0.5, -0.17, 0.17, 0.5].map((a, i): Light => ({ kind: "beam", x: W / 2 + a * W * 0.95, y: top + h * 0.02, w: H * 0.34, h: H * 0.95, turn: a * -0.7 + Math.sin(t * 0.5 + i * 1.9) * 0.2, color: i % 3 ? GREEN : WARM, power: AIR.beam * 0.8 * strike(clamp(full / 1.6), i, 4) })),
+              { kind: "pool", x: W / 2, y: base, w: w * 1.1, h: H * 0.5, color: [0.5, 1, 0.75], power: 0.75 * flash },
+            ],
+            spill: [{ tex: clip.tex, box, x: -9999, y: -9999, w: 1, h: 1, power: 0.011 }], // only to gather its colours: they fall on the metal and the floor
+          });
+          // The films first; the set is laid over them and leaves their panes open.
+          const P = sign.D * k;
+          sign.screens.forEach(([px, py, pz, turn], i) => {
+            const m = i - (sign.screens.length >> 1), z = -py * k + walk * k;
+            const sc = P / (P - z), cx = eyeX + px * k * sc, half = (sign.sw * k * sc) / 2;
+            if (z > P * 0.9 || cx + half < 0 || cx - half > W) return;
+            const own = WALL[(m < 0 ? i : i - 1) % WALL.length], c = own[Math.floor(t / 3.4 + i * 0.37) % own.length], still: Box = [(c % 4) / 4 + 0.001, Math.floor(c / 4) / 4 + 0.001, 0.248, 0.248];
+            gl!.draw({ x: eyeX + sx * 0.5 + px * k, y: eyeY + sy * 0.5 - (pz - sign.zc) * k, z, ry: -turn, w: sign.sw * k * 1.012, h: sign.sh * k * 1.006, lens: P, eye: [eyeX + sx * 0.5, eyeY + sy * 0.5], raw: m ? sheet! : clip!.tex, fin: m ? sheet! : clip!.tex, rawBox: m ? still : box, finBox: m ? still : box, cut: -9, shade: wall * (m ? 0.82 : 1) });
+          });
+          const lay = (name: "bg" | "fg", s: number, mx: number, alpha: number) => gl!.lit({
+            studio: parts[name], wall: parts[`${name}-wall`], sign: parts[`${name}-sign`], letters: name === "fg", crop: name === "fg" ? sign.crop : [0, 0, 1, 1],
+            x: eyeX + sx * mx, y: eyeY + sy * mx + (0.5 - sign.eye) * h * s, w: w * s, h: h * s, level: name === "fg" ? [Math.max(studio, 0.34 * wall * (1 - clamp(full))), wall * 1.5] : [studio, wall * 0.5], alpha, spots: sign.spots, on: lights, green: sign.green, floor: sign.pane,
+          });
+          lay("bg", s0, 0.5, 1);
           gl.pour();
-          const one = { sheet, mask, x, y, w, h, grid, pile, card: phone ? 92 : 150, k, cut, glow: 1 };
-          if (k > 0.9) gl.name({ ...one, floor, mirror: 0.42 * clamp((k - 0.9) * 10) });
-          gl.name(one);
-          const edge = x - w / 2 + w * Math.min(1.04, cut), on = cut > 0 && cut < 1.1 ? 1 : 0;
+          const left = sign.D - walk, s1 = sign.D / Math.max(0.5, left);
+          if (left > 1.9) lay("fg", s1, 1, clamp((left - 1.9) / 1.6));
+          const X = (u: number) => eyeX + sx + (u - 0.5) * w, Y = (v: number) => eyeY + sy + (v - sign.eye) * h, moving = at > CUE.first && head < 1 ? 1 : 0, x = X(span[0] + (span[1] - span[0]) * head);
           gl.light([
-            { kind: "tube", x: edge, y, w: h * 1.5, h: 30, turn: Math.PI / 2, color: NEON, power: 1.2 * on },
-            { kind: "streak", x: on ? edge : x, y, w: on ? w * 0.9 : W * 2, h: h * 1.1, color: NEON, power: on ? 0.8 : flash * 1.2 },
-            { kind: "ring", x: W / 2, y: floor + H * 0.1, w: span * 1.16, h: H * 0.17, color: NEON, power: AIR.ring * strike(lit, 2, 4) },
+            tube(x, Y(span[2]) - H * 0.03, x, Y(span[3]) + H * 0.05, NEON, 1.15 * moving, 32),
+            { kind: "streak", x: moving ? x : X(0.5), y: Y((span[2] + span[3]) / 2), w: moving ? W * 0.8 : W * 2.2, h: H * 0.16, color: NEON, power: moving ? 0.75 : flash * 1.3 },
           ]);
-          gl.dust({ x: W / 2, y, w: W * 0.7, h: H * 0.6, power: AIR.dust * (0.5 + 0.7 * lit), shift: at * 1.5, n: 170 });
+          gl.dust({ x: W / 2, y: view * 0.5, w: W * 0.7, h: view * 0.55, power: AIR.dust * (0.35 + 0.65 * clamp(full)) * (1 - e), shift: at * 1.2, n: 150 });
         };
         const tick = (_: number, ms: number) => {
           if (!live || document.hidden) return;
-          const dt = Math.min(0.05, ms / 1000), to = clamp((scrollY - st.start) / Math.max(1, st.end - st.start), -0.3, 1);
+          const dt = Math.min(0.05, ms / 1000), to = clamp((scrollY - st.start) / Math.max(1, st.end - st.start));
           t += dt;
-          at = Math.abs(to - at) > 0.6 ? to : damp(at, to, 8, dt);
+          at = Math.abs(to - at) > 0.6 ? to : damp(at, to, 7, dt);
           mouse.x = damp(mouse.x, mouse.tx, 3, dt);
           mouse.y = damp(mouse.y, mouse.ty, 3, dt);
-          paint(ms);
-          const c = ease((at - 0.82) / 0.13);
+          clip?.update();
+          paint(ms, Math.min(0.3, ms / 1000));
+          const c = ease((at - CUE.say) / 0.1);
           if (c === told) return;
           told = c;
           copy.style.opacity = c.toFixed(3);
@@ -108,9 +118,9 @@ export default function Finale({ brand, line, children }: { brand: string; line:
           copy.style.transform = c < 1 ? `perspective(900px) translate3d(0,${((1 - c) * 46).toFixed(1)}px,0) rotateX(${((1 - c) * -50).toFixed(1)}deg)` : "none";
         };
         const watch = (e: PointerEvent) => { if (e.pointerType === "mouse") { mouse.tx = (e.clientX / innerWidth) * 2 - 1; mouse.ty = (e.clientY / innerHeight) * 2 - 1; } };
-        const st = ScrollTrigger.create({ trigger: run, start: "top top", end: "bottom bottom", onRefresh: compose });
+        const st = ScrollTrigger.create({ trigger: run, start: "top top", end: "bottom bottom", onRefresh: measure });
         const early = ScrollTrigger.create({ trigger: run, start: "top 260%", once: true, onEnter: () => whenIdle(build) });
-        const see = ScrollTrigger.create({ trigger: run, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; } });
+        const see = ScrollTrigger.create({ trigger: run, start: "top bottom", end: "bottom top", onToggle: (x) => { live = x.isActive; if (live) clip?.play(); else { clip?.pause(); clip?.free(); } } });
         pin.addEventListener("pointermove", watch, { passive: true });
         gsap.ticker.add(tick);
         return () => {
@@ -118,12 +128,14 @@ export default function Finale({ brand, line, children }: { brand: string; line:
           gsap.ticker.remove(tick);
           pin.removeEventListener("pointermove", watch);
           [st, early, see].forEach((x) => x.kill());
+          clip?.dispose();
           gl?.dispose();
+          parts = {};
           copy.removeAttribute("style");
         };
       });
     },
-    { scope: root, dependencies: [brand] },
+    { scope: root, dependencies: [signed] },
   );
   const words = brand.split("_");
   return (
